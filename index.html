@@ -1,175 +1,228 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>Đọc văn bản thành giọng nói</title>
-  <style>
-    :root { color-scheme: dark; --bg:#0b1220; --panel:#121d30; --line:#263650; --muted:#9aabc2; --text:#eef4ff; --accent:#67e8c0; }
-    * { box-sizing:border-box }
-    body { margin:0; min-height:100vh; padding:28px 16px; background:radial-gradient(ellipse at top,#1a2b46 0,#0b1220 55%); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-    main { width:min(850px,100%); margin:0 auto }
-    header { margin:8px 0 22px }
-    h1 { font-size:clamp(25px,5vw,36px); line-height:1.15; margin:0 0 9px; letter-spacing:-.7px }
-    header p,.hint { color:var(--muted); margin:0 }
-    .panel { background:rgba(18,29,48,.94); border:1px solid var(--line); border-radius:20px; padding:20px; box-shadow:0 18px 55px #0004 }
-    label { display:block; font-weight:650; margin:0 0 8px }
-    textarea { width:100%; min-height:260px; resize:vertical; border:1px solid #344762; border-radius:13px; padding:15px; color:var(--text); background:#0b1424; font:16px/1.65 inherit; outline:none }
-    textarea:focus,select:focus,input:focus { border-color:var(--accent); box-shadow:0 0 0 3px #67e8c022 }
-    .count { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px; margin:7px 2px 20px }
-    .settings { display:grid; grid-template-columns:1.4fr 1fr; gap:16px; margin-bottom:18px }
-    select { width:100%; padding:12px; border:1px solid #344762; border-radius:11px; color:var(--text); background:#0b1424; font:inherit }
-    .speedline { display:flex; align-items:center; gap:12px }
-    input[type=range] { width:100%; accent-color:var(--accent) }
-    output { min-width:48px; text-align:right; color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums }
-    .buttons { display:flex; flex-wrap:wrap; gap:10px }
-    button { border:1px solid #344762; border-radius:12px; padding:12px 18px; color:var(--text); background:#1a2940; font:650 15px inherit; cursor:pointer; transition:.15s }
-    button:hover:not(:disabled) { transform:translateY(-1px); border-color:#6d88a9 }
-    button:disabled { opacity:.4; cursor:not-allowed }
-    button.primary { background:var(--accent); color:#06251d; border-color:var(--accent) }
-    .status { min-height:26px; margin-top:15px; color:var(--accent); font-size:14px }
-    .hint { font-size:13px; margin-top:12px }
-    @media(max-width:600px) { body{padding:18px 12px}.panel{padding:15px}.settings{grid-template-columns:1fr}textarea{min-height:230px} }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Vietnamese Text to Speech</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#2b3c56;--text:#eef4ff;--muted:#9aabc2;--accent:#67e8c0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:24px 14px;background:radial-gradient(ellipse at top,#1b2d49,#0b1220 60%);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(850px,100%);margin:auto}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:8px 0}
+header p,.hint{color:var(--muted)}
+.panel{margin-top:22px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 55px #0004}
+label{display:block;font-weight:650;margin:0 0 8px}
+textarea,select{width:100%;background:#0b1424;color:var(--text);border:1px solid #344762;border-radius:12px;padding:13px;font:inherit;outline:none}
+textarea{min-height:270px;resize:vertical;line-height:1.65}
+textarea:focus,select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #67e8c022}
+.meta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px;margin:7px 2px 18px}
+.settings{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:18px}
+.speed{display:flex;align-items:center;gap:12px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+output{min-width:48px;text-align:right;color:var(--accent);font-weight:700}
+.buttons{display:flex;flex-wrap:wrap;gap:10px}
+button{padding:12px 17px;border:1px solid #344762;border-radius:11px;background:#1b2a42;color:var(--text);font:650 15px system-ui;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--accent);color:#06251d;border-color:var(--accent)}
+.status{min-height:26px;margin-top:14px;color:var(--accent);font-size:14px}
+.hint{font-size:13px;margin:10px 0 0}
+@media(max-width:600px){.panel{padding:15px}.settings{grid-template-columns:1fr}textarea{min-height:230px}}
+</style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Đọc văn bản thành giọng nói</h1>
-    <p>Chuyển chữ tiếng Việt thành âm thanh, chọn giọng và điều chỉnh tốc độ đọc.</p>
-  </header>
+<header>
+<h1>Đọc văn bản thành giọng nói</h1>
+<p>Đọc tiếng Việt với lựa chọn giọng nói và tốc độ.</p>
+</header>
 
-  <section class="panel">
-    <label for="text">Nội dung cần đọc</label>
-    <textarea id="text" placeholder="Nhập hoặc dán văn bản tiếng Việt vào đây..."></textarea>
-    <div class="count"><span id="charCount">0 ký tự</span><span>Xuống dòng sẽ được nối thành khoảng trắng</span></div>
+<section class="panel">
+<label for="text">Nội dung cần đọc</label>
+<textarea id="text" placeholder="Nhập hoặc dán văn bản tiếng Việt vào đây..."></textarea>
+<div class="meta">
+<span id="count">0 ký tự</span>
+<span>Giữ nguyên nội dung khi đọc</span>
+</div>
 
-    <div class="settings">
-      <div>
-        <label for="voice">Giọng đọc tiếng Việt</label>
-        <select id="voice"><option value="">Đang tải danh sách giọng...</option></select>
-      </div>
-      <div>
-        <label for="rate">Tốc độ đọc</label>
-        <div class="speedline">
-          <input id="rate" type="range" min="0.75" max="1.5" step="0.05" value="1">
-          <output id="rateValue">1.00×</output>
-        </div>
-      </div>
-    </div>
+<div class="settings">
+<div>
+<label for="voice">Giọng đọc</label>
+<select id="voice"><option value="">Đang tải giọng...</option></select>
+</div>
+<div>
+<label for="rate">Tốc độ đọc</label>
+<div class="speed">
+<input id="rate" type="range" min="0.5" max="2" step="0.05" value="1">
+<output id="rateValue">1.00×</output>
+</div>
+</div>
+</div>
 
-    <div class="buttons">
-      <button class="primary" id="start">▶ Bắt đầu đọc</button>
-      <button id="pause" disabled>Ⅱ Tạm dừng</button>
-      <button id="resume" disabled>▶ Đọc tiếp</button>
-      <button id="stop" disabled>■ Dừng</button>
-    </div>
-    <div class="status" id="status" role="status" aria-live="polite">Sẵn sàng.</div>
-    <p class="hint">Chất lượng và số lượng giọng phụ thuộc vào trình duyệt/thiết bị. Hãy thử Microsoft Edge hoặc Chrome và chọn giọng có nhãn tiếng Việt (vi-VN) nếu có.</p>
-  </section>
+<div class="buttons">
+<button class="primary" id="start">▶ Bắt đầu đọc</button>
+<button id="pause" disabled>Ⅱ Tạm dừng</button>
+<button id="resume" disabled>▶ Đọc tiếp</button>
+<button id="stop" disabled>■ Dừng</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite">Sẵn sàng.</div>
+<p class="hint">Trang này gửi toàn bộ nội dung trong một SpeechSynthesisUtterance duy nhất, không tự chia đoạn hoặc cắt bớt chữ. Khả năng đọc văn bản cực dài phụ thuộc giới hạn của trình duyệt và giọng đọc trên thiết bị.</p>
+</section>
 </main>
 
 <script>
 (() => {
   const synth = window.speechSynthesis;
-  const textBox = document.getElementById('text');
+  const textArea = document.getElementById('text');
   const voiceSelect = document.getElementById('voice');
-  const rate = document.getElementById('rate');
+  const rateInput = document.getElementById('rate');
   const rateValue = document.getElementById('rateValue');
   const status = document.getElementById('status');
-  const startBtn = document.getElementById('start');
-  const pauseBtn = document.getElementById('pause');
-  const resumeBtn = document.getElementById('resume');
-  const stopBtn = document.getElementById('stop');
-  let voices = [];
-  let currentUtterance = null;
+  const startButton = document.getElementById('start');
+  const pauseButton = document.getElementById('pause');
+  const resumeButton = document.getElementById('resume');
+  const stopButton = document.getElementById('stop');
 
-  function setStatus(message) { status.textContent = message; }
-  function setButtons(state) {
-    const speaking = state === 'speaking';
-    const paused = state === 'paused';
-    pauseBtn.disabled = !speaking;
-    resumeBtn.disabled = !paused;
-    stopBtn.disabled = !(speaking || paused);
+  let availableVoices = [];
+  let utterance = null;
+
+  function setStatus(message) {
+    status.textContent = message;
+  }
+
+  function updateButtons(state) {
+    pauseButton.disabled = state !== 'speaking';
+    resumeButton.disabled = state !== 'paused';
+    stopButton.disabled = state !== 'speaking' && state !== 'paused';
   }
 
   function loadVoices() {
-    voices = synth.getVoices();
-    const vietnamese = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
-    const list = vietnamese.length ? vietnamese : voices;
+    availableVoices = synth.getVoices();
+    const vietnameseVoices = availableVoices.filter(voice =>
+      (voice.lang || '').toLowerCase().startsWith('vi')
+    );
+    const voicesToShow = vietnameseVoices.length ? vietnameseVoices : availableVoices;
+    const previousValue = voiceSelect.value;
+
     voiceSelect.replaceChildren();
-    if (!list.length) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = 'Thiết bị chưa cung cấp giọng đọc';
-      voiceSelect.append(opt);
+
+    if (voicesToShow.length === 0) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'Thiết bị chưa có giọng đọc';
+      voiceSelect.appendChild(option);
       return;
     }
-    list.forEach((voice, index) => {
-      const opt = document.createElement('option');
-      opt.value = String(voices.indexOf(voice));
-      opt.textContent = `${voice.name} (${voice.lang})${voice.default ? ' — mặc định' : ''}`;
-      voiceSelect.append(opt);
+
+    voicesToShow.forEach(voice => {
+      const option = document.createElement('option');
+      option.value = String(availableVoices.indexOf(voice));
+      option.textContent = `${voice.name} (${voice.lang})${voice.default ? ' — mặc định' : ''}`;
+      voiceSelect.appendChild(option);
     });
-    const preferred = list.find(v => v.lang.toLowerCase() === 'vi-vn') || list[0];
-    voiceSelect.value = String(voices.indexOf(preferred));
+
+    if (previousValue && [...voiceSelect.options].some(option => option.value === previousValue)) {
+      voiceSelect.value = previousValue;
+    } else {
+      const preferred = voicesToShow.find(voice =>
+        (voice.lang || '').toLowerCase() === 'vi-vn'
+      ) || voicesToShow[0];
+      voiceSelect.value = String(availableVoices.indexOf(preferred));
+    }
   }
 
-  function cleanText(value) {
-    // Nối các dòng thành một câu liên tục, tránh ngắt nghỉ chỉ vì xuống dòng.
-    // Giữ dấu câu để bộ đọc tự ngắt rất ngắn theo ngữ điệu.
-    return value.replace(/\r\n?/g, '\n').replace(/\n+/g, ' ').replace(/[ \t]+/g, ' ').trim();
-  }
-
-  textBox.addEventListener('input', () => {
-    document.getElementById('charCount').textContent = `${textBox.value.length.toLocaleString('vi-VN')} ký tự`;
+  textArea.addEventListener('input', () => {
+    document.getElementById('count').textContent =
+      `${textArea.value.length.toLocaleString('vi-VN')} ký tự`;
   });
-  rate.addEventListener('input', () => { rateValue.value = `${Number(rate.value).toFixed(2)}×`; });
 
-  startBtn.addEventListener('click', () => {
-    const content = cleanText(textBox.value);
-    if (!content) { setStatus('Bạn hãy nhập nội dung trước khi bắt đầu.'); textBox.focus(); return; }
-    if (!('speechSynthesis' in window)) {
-      setStatus('Trình duyệt này không hỗ trợ đọc văn bản. Hãy thử Chrome hoặc Edge mới nhất.');
+  rateInput.addEventListener('input', () => {
+    rateValue.value = `${Number(rateInput.value).toFixed(2)}×`;
+  });
+
+  startButton.addEventListener('click', () => {
+    // Chỉ bỏ khoảng trắng ở hai đầu. Không cắt, chia hoặc thay nội dung.
+    const text = textArea.value.trim();
+
+    if (!text) {
+      setStatus('Bạn hãy nhập văn bản trước khi đọc.');
+      textArea.focus();
       return;
     }
-    synth.cancel();
-    currentUtterance = new SpeechSynthesisUtterance(content);
-    const selected = voices[Number(voiceSelect.value)];
-    if (selected) {
-      currentUtterance.voice = selected;
-      currentUtterance.lang = selected.lang;
-    } else {
-      currentUtterance.lang = 'vi-VN';
+
+    if (!('speechSynthesis' in window)) {
+      setStatus('Trình duyệt này không hỗ trợ đọc văn bản. Hãy thử Chrome hoặc Edge.');
+      return;
     }
-    currentUtterance.rate = Number(rate.value);
-    currentUtterance.pitch = 1;
-    currentUtterance.volume = 1;
-    currentUtterance.onstart = () => { setStatus('Đang đọc...'); setButtons('speaking'); };
-    currentUtterance.onend = () => { setStatus('Đã đọc xong.'); setButtons('idle'); };
-    currentUtterance.onerror = (event) => {
-      if (event.error !== 'canceled' && event.error !== 'interrupted') setStatus(`Không thể đọc: ${event.error}`);
-      setButtons('idle');
+
+    // Hủy lượt đọc cũ rồi tạo đúng MỘT utterance cho toàn bộ văn bản.
+    synth.cancel();
+    utterance = new SpeechSynthesisUtterance(text);
+
+    const selectedVoice = availableVoices[Number(voiceSelect.value)];
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+      utterance.lang = selectedVoice.lang;
+    } else {
+      utterance.lang = 'vi-VN';
+    }
+
+    utterance.rate = Number(rateInput.value);
+    utterance.pitch = 1;
+    utterance.volume = 1;
+
+    utterance.onstart = () => {
+      setStatus('Đang đọc toàn bộ văn bản...');
+      updateButtons('speaking');
     };
-    synth.speak(currentUtterance);
+
+    utterance.onend = () => {
+      setStatus('Đã đọc xong.');
+      updateButtons('idle');
+    };
+
+    utterance.onerror = event => {
+      setStatus(
+        `Không thể đọc (${event.error || 'synthesis-failed'}). Có thể giọng đọc hoặc trình duyệt không xử lý được văn bản dài. Hãy thử đổi giọng hoặc trình duyệt.`
+      );
+      updateButtons('idle');
+    };
+
+    // Không có vòng lặp, không chunk, không giới hạn ký tự do mã đặt ra.
+    synth.speak(utterance);
+    setStatus('Đang gửi văn bản cho bộ đọc...');
   });
 
-  pauseBtn.addEventListener('click', () => {
-    if (synth.speaking && !synth.paused) { synth.pause(); setStatus('Đã tạm dừng.'); setButtons('paused'); }
+  pauseButton.addEventListener('click', () => {
+    if (synth.speaking && !synth.paused) {
+      synth.pause();
+      setStatus('Đã tạm dừng.');
+      updateButtons('paused');
+    }
   });
-  resumeBtn.addEventListener('click', () => {
-    if (synth.paused) { synth.resume(); setStatus('Đang đọc tiếp...'); setButtons('speaking'); }
+
+  resumeButton.addEventListener('click', () => {
+    if (synth.paused) {
+      synth.resume();
+      setStatus('Đang đọc tiếp...');
+      updateButtons('speaking');
+    }
   });
-  stopBtn.addEventListener('click', () => {
-    synth.cancel(); currentUtterance = null; setStatus('Đã dừng đọc.'); setButtons('idle');
+
+  stopButton.addEventListener('click', () => {
+    synth.cancel();
+    utterance = null;
+    setStatus('Đã dừng.');
+    updateButtons('idle');
   });
 
   if ('speechSynthesis' in window) {
     loadVoices();
-    if (typeof synth.onvoiceschanged !== 'undefined') synth.onvoiceschanged = loadVoices;
-    // Một số trình duyệt tải danh sách giọng trễ.
-    setTimeout(loadVoices, 500);
+    if ('onvoiceschanged' in synth) {
+      synth.addEventListener('voiceschanged', loadVoices);
+    }
+    setTimeout(loadVoices, 700);
   } else {
     setStatus('Trình duyệt này không hỗ trợ chức năng đọc văn bản.');
   }
