@@ -1,1240 +1,188 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
-
-<meta charset="UTF-8">
-
-<meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
->
-
-<title>Camera đọc chữ</title>
-
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
-<style>
-
-* {
-    box-sizing: border-box;
-}
-
-html,
-body {
-
-    margin: 0;
-
-    width: 100%;
-    height: 100%;
-
-    overflow: hidden;
-
-    background: #000;
-
-    font-family: Arial, sans-serif;
-}
-
-
-/* =====================================
-   CAMERA
-===================================== */
-
-#camera {
-
-    position: fixed;
-
-    inset: 0;
-
-    width: 100%;
-    height: 100%;
-
-    object-fit: cover;
-
-    display: none;
-
-    background: #000;
-}
-
-
-/* =====================================
-   KHU VỰC ẢNH ĐÃ CHỤP
-===================================== */
-
-#photoArea {
-
-    position: fixed;
-
-    inset: 0;
-
-    display: none;
-
-    background: #000;
-}
-
-
-/* ẢNH */
-
-#photo {
-
-    position: absolute;
-
-    width: 100%;
-    height: 100%;
-
-    object-fit: contain;
-
-    left: 0;
-    top: 0;
-}
-
-
-/* =====================================
-   VÙNG CHỮ
-===================================== */
-
-.textHighlight {
-
-    position: absolute;
-
-    border: 3px solid #00ff55;
-
-    background: rgba(0,255,85,0.12);
-
-    border-radius: 5px;
-
-    pointer-events: none;
-
-    z-index: 20;
-
-    transition:
-        background 0.2s,
-        border-color 0.2s;
-}
-
-
-/* ĐANG ĐỌC */
-
-.textHighlight.reading {
-
-    background: rgba(255,215,0,0.45);
-
-    border-color: #ffd700;
-
-}
-
-
-/* =====================================
-   NÚT LOA
-===================================== */
-
-.soundBtn {
-
-    position: absolute;
-
-    width: 48px;
-    height: 48px;
-
-    border: none;
-
-    border-radius: 50%;
-
-    background: white;
-
-    box-shadow:
-        0 2px 10px rgba(0,0,0,0.6);
-
-    font-size: 23px;
-
-    z-index: 40;
-
-    cursor: pointer;
-
-    padding: 0;
-
-}
-
-
-/* =====================================
-   NÚT CHỤP
-===================================== */
-
-#cameraBtn {
-
-    position: fixed;
-
-    bottom: 25px;
-
-    left: 50%;
-
-    transform: translateX(-50%);
-
-    width: 75px;
-    height: 75px;
-
-    border-radius: 50%;
-
-    border: 5px solid white;
-
-    background: #e53935;
-
-    color: white;
-
-    font-size: 30px;
-
-    z-index: 100;
-
-    cursor: pointer;
-
-}
-
-
-/* =====================================
-   NÚT QUAY LẠI
-===================================== */
-
-#backBtn {
-
-    position: fixed;
-
-    top: 20px;
-
-    left: 20px;
-
-    padding: 12px 18px;
-
-    border: none;
-
-    border-radius: 12px;
-
-    background: rgba(0,0,0,0.75);
-
-    color: white;
-
-    font-size: 17px;
-
-    font-weight: bold;
-
-    z-index: 100;
-
-    display: none;
-
-    cursor: pointer;
-
-}
-
-
-/* =====================================
-   LOADING
-===================================== */
-
-#loading {
-
-    position: fixed;
-
-    top: 50%;
-
-    left: 50%;
-
-    transform: translate(-50%, -50%);
-
-    background: rgba(0,0,0,0.85);
-
-    color: white;
-
-    padding: 18px 25px;
-
-    border-radius: 12px;
-
-    font-size: 18px;
-
-    z-index: 200;
-
-    display: none;
-
-}
-
-
-/* =====================================
-   ẨN CANVAS
-===================================== */
-
-#canvas {
-
-    display: none;
-
-}
-
-</style>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đọc Truyện Audio</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 15px; background: #121212; color: #e4e4e7; }
+        h2 { color: #38bdf8; margin-bottom: 5px; }
+        .tip { font-size: 13px; color: #a1a1aa; margin-bottom: 15px; }
+        textarea { width: 100%; height: 320px; padding: 14px; border-radius: 8px; border: 1px solid #3f3f46; background: #1e1e22; color: #fff; font-size: 16px; line-height: 1.6; box-sizing: border-box; }
+        .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 15px; align-items: center; background: #1e1e22; padding: 15px; border-radius: 8px; }
+        select, button { padding: 10px 14px; border-radius: 6px; border: none; font-size: 15px; cursor: pointer; }
+        select { background: #3f3f46; color: #fff; max-width: 100%; }
+        button#btnStart { background: #22c55e; color: #000; font-weight: bold; }
+        button#btnPause { background: #eab308; color: #000; font-weight: bold; }
+        button#btnStop { background: #ef4444; color: #fff; font-weight: bold; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .status { margin-top: 15px; padding: 12px; background: #1e1e22; border-left: 4px solid #38bdf8; border-radius: 4px; font-size: 14px; }
+    </style>
 </head>
-
-
 <body>
+    <h2>🎧 Trình Đọc Truyện Audio</h2>
+    <div class="tip">Mẹo: Mở web này bằng trình duyệt <b>Microsoft Edge</b> (PC hoặc Điện thoại) để có giọng <b>Hoài My / Nam Minh</b> đọc tự nhiên như người thật.</div>
+    
+    <textarea id="storyText" placeholder="Dán cả chương truyện vào đây (không giới hạn số chữ)..."></textarea>
+    
+    <div class="controls">
+        <div style="flex: 1 1 250px;">
+            <label>Giọng đọc: </label><br>
+            <select id="voiceSelect" style="width: 100%; margin-top: 4px;"></select>
+        </div>
+        <div>
+            <label>Tốc độ: <span id="speedVal">1.1</span>x</label><br>
+            <input type="range" id="speedRange" min="0.7" max="2.0" step="0.1" value="1.1" style="margin-top: 8px;">
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 14px;">
+            <button id="btnStart">▶ Bắt đầu</button>
+            <button id="btnPause" disabled>⏸ Tạm dừng</button>
+            <button id="btnStop" disabled>⏹ Dừng hẳn</button>
+        </div>
+    </div>
 
+    <div class="status" id="statusBox">Trạng thái: Sẵn sàng.</div>
 
-<!-- ==================================
-     CAMERA
-================================== -->
+    <script>
+        const synth = window.speechSynthesis;
+        const storyText = document.getElementById('storyText');
+        const voiceSelect = document.getElementById('voiceSelect');
+        const speedRange = document.getElementById('speedRange');
+        const speedVal = document.getElementById('speedVal');
+        const btnStart = document.getElementById('btnStart');
+        const btnPause = document.getElementById('btnPause');
+        const btnStop = document.getElementById('btnStop');
+        const statusBox = document.getElementById('statusBox');
 
-<video
-    id="camera"
-    autoplay
-    playsinline
-></video>
+        let voices = [];
+        let sentences = [];
+        let currentIndex = 0;
+        let isReading = false;
+        let isPaused = false;
 
-
-<!-- ==================================
-     ẢNH ĐÃ CHỤP
-================================== -->
-
-<div id="photoArea">
-
-    <img
-        id="photo"
-        alt="Ảnh đã chụp"
-    >
-
-</div>
-
-
-<!-- CANVAS -->
-
-<canvas id="canvas"></canvas>
-
-
-<!-- ==================================
-     LOADING
-================================== -->
-
-<div id="loading">
-    ⏳ Đang nhận diện chữ...
-</div>
-
-
-<!-- ==================================
-     NÚT QUAY LẠI
-================================== -->
-
-<button id="backBtn">
-    ← Quay lại
-</button>
-
-
-<!-- ==================================
-     NÚT CHỤP
-================================== -->
-
-<button id="cameraBtn">
-    📷
-</button>
-
-
-
-<script>
-
-
-/* =====================================
-   ELEMENT
-===================================== */
-
-const camera =
-    document.getElementById(
-        "camera"
-    );
-
-
-const photoArea =
-    document.getElementById(
-        "photoArea"
-    );
-
-
-const photo =
-    document.getElementById(
-        "photo"
-    );
-
-
-const canvas =
-    document.getElementById(
-        "canvas"
-    );
-
-
-const cameraBtn =
-    document.getElementById(
-        "cameraBtn"
-    );
-
-
-const backBtn =
-    document.getElementById(
-        "backBtn"
-    );
-
-
-const loading =
-    document.getElementById(
-        "loading"
-    );
-
-
-/* =====================================
-   BIẾN
-===================================== */
-
-let stream = null;
-
-let imageWidth = 0;
-
-let imageHeight = 0;
-
-let textItems = [];
-
-
-/* =====================================
-   MỞ CAMERA
-===================================== */
-
-async function openCamera() {
-
-    try {
-
-        stream =
-            await navigator
-            .mediaDevices
-            .getUserMedia({
-
-                video: {
-
-                    facingMode: {
-                        ideal:
-                            "environment"
-                    }
-
-                },
-
-                audio: false
-
+        // Tải danh sách giọng nói (ưu tiên tiếng Việt lên đầu)
+        function loadVoices() {
+            const allVoices = synth.getVoices();
+            voices = allVoices.sort((a, b) => {
+                const aVi = a.lang.toLowerCase().includes('vi');
+                const bVi = b.lang.toLowerCase().includes('vi');
+                return bVi - aVi;
             });
 
-
-        camera.srcObject =
-            stream;
-
-
-        camera.style.display =
-            "block";
-
-
-        photoArea.style.display =
-            "none";
-
-
-        backBtn.style.display =
-            "none";
-
-
-        cameraBtn.style.display =
-            "block";
-
-
-    }
-
-    catch (error) {
-
-        console.error(error);
-
-        alert(
-            "Không thể mở camera.\n\n" +
-            "Hãy cho phép trình duyệt " +
-            "sử dụng camera."
-        );
-
-    }
-
-}
-
-
-/* =====================================
-   DỪNG CAMERA
-===================================== */
-
-function stopCamera() {
-
-    if (!stream) {
-        return;
-    }
-
-
-    stream
-        .getTracks()
-        .forEach(track => {
-
-            track.stop();
-
-        });
-
-
-    stream = null;
-
-}
-
-
-/* =====================================
-   XÓA VÙNG CHỮ CŨ
-===================================== */
-
-function clearTextItems() {
-
-    textItems.forEach(item => {
-
-        if (item.highlight) {
-
-            item.highlight.remove();
-
-        }
-
-
-        if (item.sound) {
-
-            item.sound.remove();
-
-        }
-
-    });
-
-
-    textItems = [];
-
-}
-
-
-/* =====================================
-   CHỤP ẢNH
-===================================== */
-
-async function takePhoto() {
-
-    if (!stream) {
-
-        return;
-
-    }
-
-
-    /* Kích thước camera */
-
-    imageWidth =
-        camera.videoWidth;
-
-    imageHeight =
-        camera.videoHeight;
-
-
-    /* Canvas */
-
-    canvas.width =
-        imageWidth;
-
-    canvas.height =
-        imageHeight;
-
-
-    const ctx =
-        canvas.getContext(
-            "2d"
-        );
-
-
-    /* Chụp */
-
-    ctx.drawImage(
-
-        camera,
-
-        0,
-
-        0,
-
-        imageWidth,
-
-        imageHeight
-
-    );
-
-
-    /* Tạo ảnh */
-
-    const image =
-        canvas.toDataURL(
-            "image/jpeg",
-            0.95
-        );
-
-
-    /* Dừng camera */
-
-    stopCamera();
-
-
-    /* Hiện ảnh */
-
-    photo.src =
-        image;
-
-
-    photoArea.style.display =
-        "block";
-
-
-    camera.style.display =
-        "none";
-
-
-    backBtn.style.display =
-        "block";
-
-
-    cameraBtn.style.display =
-        "none";
-
-
-    clearTextItems();
-
-
-    /* OCR */
-
-    loading.style.display =
-        "block";
-
-
-    await recognizeText(image);
-
-}
-
-
-/* =====================================
-   OCR
-===================================== */
-
-async function recognizeText(image) {
-
-    try {
-
-        const worker =
-            await Tesseract
-            .createWorker(
-
-                "vie",
-
-                1,
-
-                {
-
-                    logger: info => {
-
-                        if (
-                            info.status ===
-                            "recognizing text"
-                        ) {
-
-                            const percent =
-                                Math.round(
-
-                                    (
-                                        info.progress
-                                        || 0
-                                    ) * 100
-
-                                );
-
-
-                            loading.innerText =
-                                "⏳ Nhận diện " +
-                                percent +
-                                "%";
-
-                        }
-
-                    }
-
+            voiceSelect.innerHTML = '';
+            voices.forEach((voice, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `${voice.name} (${voice.lang})`;
+                // Tự động chọn giọng Hoài My nếu có
+                if (voice.name.includes('HoaiMy') || voice.name.includes('Vietnam')) {
+                    opt.selected = true;
                 }
-
-            );
-
-
-        const output =
-            await worker.recognize(
-                image
-            );
-
-
-        await worker.terminate();
-
-
-        loading.style.display =
-            "none";
-
-
-        /*
-         * Các dòng chữ
-         */
-
-        const lines =
-            output.data.lines;
-
-
-        if (
-            !lines ||
-            lines.length === 0
-        ) {
-
-            return;
-
+                voiceSelect.appendChild(opt);
+            });
         }
 
+        loadVoices();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = loadVoices;
+        }
 
-        /*
-         * Tạo vùng chữ
-         */
+        speedRange.oninput = () => {
+            speedVal.textContent = speedRange.value;
+        };
 
-        lines.forEach(line => {
+        // Làm sạch truyện và tách thành từng câu ngắn để tránh lỗi ngắt quãng của trình duyệt
+        function cleanAndSplit(text) {
+            return text
+                .replace(/[*#=_~-]{2,}/g, ' ') // Xóa ký tự trang trí ***, ---
+                .replace(/\n+/g, '. ')         // Xuống dòng thành ngắt câu tự nhiên
+                .split(/(?<=[.!?…;])\s+/)
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+        }
 
-            const text =
-                line.text.trim();
-
-
-            if (!text) {
+        function speakNext() {
+            if (!isReading || currentIndex >= sentences.length) {
+                if (currentIndex >= sentences.length && isReading) {
+                    statusBox.textContent = "Đã đọc xong toàn bộ chương!";
+                    resetUI();
+                }
                 return;
             }
 
+            const text = sentences[currentIndex];
+            statusBox.textContent = `Đang đọc (${currentIndex + 1}/${sentences.length}): "${text}"`;
 
-            createTextItem(
+            const utter = new SpeechSynthesisUtterance(text);
+            if (voices[voiceSelect.value]) {
+                utter.voice = voices[voiceSelect.value];
+            }
+            utter.rate = parseFloat(speedRange.value);
 
-                text,
-
-                line.bbox
-
-            );
-
-        });
-
-
-        /*
-         * Đặt vị trí
-         */
-
-        positionTextItems();
-
-
-    }
-
-    catch (error) {
-
-        console.error(error);
-
-        loading.style.display =
-            "none";
-
-    }
-
-}
-
-
-/* =====================================
-   TẠO VÙNG CHỮ + LOA
-===================================== */
-
-function createTextItem(
-    text,
-    bbox
-) {
-
-
-    /*
-     * VÙNG TÔ CHỮ
-     */
-
-    const highlight =
-        document.createElement(
-            "div"
-        );
-
-
-    highlight.className =
-        "textHighlight";
-
-
-    highlight.dataset.x1 =
-        bbox.x0;
-
-
-    highlight.dataset.y1 =
-        bbox.y0;
-
-
-    highlight.dataset.x2 =
-        bbox.x1;
-
-
-    highlight.dataset.y2 =
-        bbox.y1;
-
-
-    photoArea.appendChild(
-        highlight
-    );
-
-
-    /*
-     * NÚT LOA
-     */
-
-    const sound =
-        document.createElement(
-            "button"
-        );
-
-
-    sound.className =
-        "soundBtn";
-
-
-    sound.innerText =
-        "🔊";
-
-
-    sound.dataset.x =
-        bbox.x1;
-
-
-    sound.dataset.y =
-        (
-            bbox.y0 +
-            bbox.y1
-        ) / 2;
-
-
-    /*
-     * BẤM LOA
-     */
-
-    sound.onclick =
-        function(event) {
-
-            event.stopPropagation();
-
-
-            /*
-             * Dừng giọng trước
-             */
-
-            speechSynthesis.cancel();
-
-
-            /*
-             * Xóa trạng thái đọc
-             * của tất cả dòng
-             */
-
-            textItems.forEach(
-                item => {
-
-                    item.highlight
-                        .classList
-                        .remove(
-                            "reading"
-                        );
-
+            utter.onend = () => {
+                if (isReading && !isPaused) {
+                    currentIndex++;
+                    speakNext();
                 }
-            );
+            };
 
+            utter.onerror = (e) => {
+                if (e.error !== 'interrupted') {
+                    currentIndex++;
+                    speakNext();
+                }
+            };
 
-            /*
-             * Tô vàng dòng
-             * đang đọc
-             */
+            synth.speak(utter);
+        }
 
-            highlight.classList.add(
-                "reading"
-            );
+        function resetUI() {
+            isReading = false;
+            isPaused = false;
+            btnStart.disabled = false;
+            btnPause.disabled = true;
+            btnPause.textContent = "⏸ Tạm dừng";
+            btnStop.disabled = true;
+        }
 
+        btnStart.onclick = () => {
+            const raw = storyText.value.trim();
+            if (!raw) return alert("Bạn chưa dán nội dung truyện!");
+            
+            synth.cancel();
+            sentences = cleanAndSplit(raw);
+            currentIndex = 0;
+            isReading = true;
+            isPaused = false;
 
-            /*
-             * Tạo giọng đọc
-             */
-
-            const speech =
-                new SpeechSynthesisUtterance(
-                    text
-                );
-
-
-            /*
-             * Tiếng Việt
-             */
-
-            speech.lang =
-                "vi-VN";
-
-
-            speech.rate =
-                0.9;
-
-
-            speech.pitch =
-                1;
-
-
-            /*
-             * Khi đọc xong
-             */
-
-            speech.onend =
-                function() {
-
-                    highlight
-                        .classList
-                        .remove(
-                            "reading"
-                        );
-
-                };
-
-
-            /*
-             * Đọc
-
-             */
-
-            speechSynthesis.speak(
-                speech
-            );
-
+            btnStart.disabled = true;
+            btnPause.disabled = false;
+            btnStop.disabled = false;
+            speakNext();
         };
 
-
-    photoArea.appendChild(
-        sound
-    );
-
-
-    /*
-     * Lưu lại
-     */
-
-    textItems.push({
-
-        text:
-            text,
-
-        bbox:
-            bbox,
-
-        highlight:
-            highlight,
-
-        sound:
-            sound
-
-    });
-
-}
-
-
-/* =====================================
-   ĐẶT VỊ TRÍ VÙNG CHỮ
-===================================== */
-
-function positionTextItems() {
-
-
-    const screenWidth =
-        window.innerWidth;
-
-
-    const screenHeight =
-        window.innerHeight;
-
-
-    /*
-     * Ảnh object-fit: contain
-     */
-
-    const scale =
-        Math.min(
-
-            screenWidth /
-                imageWidth,
-
-            screenHeight /
-                imageHeight
-
-        );
-
-
-    const displayedWidth =
-        imageWidth *
-        scale;
-
-
-    const displayedHeight =
-        imageHeight *
-        scale;
-
-
-    /*
-     * Khoảng trống
-     */
-
-    const offsetX =
-        (
-            screenWidth -
-            displayedWidth
-        ) / 2;
-
-
-    const offsetY =
-        (
-            screenHeight -
-            displayedHeight
-        ) / 2;
-
-
-    /*
-     * Đặt từng dòng
-     */
-
-    textItems.forEach(item => {
-
-
-        const bbox =
-            item.bbox;
-
-
-        /*
-         * Tọa độ vùng chữ
-         */
-
-        const left =
-            offsetX +
-            bbox.x0 *
-            scale;
-
-
-        const top =
-            offsetY +
-            bbox.y0 *
-            scale;
-
-
-        const width =
-            (
-                bbox.x1 -
-                bbox.x0
-            ) *
-            scale;
-
-
-        const height =
-            (
-                bbox.y1 -
-                bbox.y0
-            ) *
-            scale;
-
-
-        /*
-         * VÙNG TÔ
-         */
-
-        item.highlight.style.left =
-            left + "px";
-
-
-        item.highlight.style.top =
-            top + "px";
-
-
-        item.highlight.style.width =
-            width + "px";
-
-
-        item.highlight.style.height =
-            height + "px";
-
-
-        /*
-         * LOA
-         */
-
-        let soundX =
-            offsetX +
-            bbox.x1 *
-            scale +
-            8;
-
-
-        let soundY =
-            offsetY +
-            (
-                (
-                    bbox.y0 +
-                    bbox.y1
-                ) / 2
-            ) *
-            scale -
-            24;
-
-
-        /*
-         * Nếu loa vượt bên phải
-         */
-
-        if (
-            soundX + 48 >
-            screenWidth
-        ) {
-
-            soundX =
-                offsetX +
-                bbox.x0 *
-                scale -
-                56;
-
-        }
-
-
-        /*
-         * Giữ loa trong màn hình
-         */
-
-        if (soundX < 5) {
-
-            soundX = 5;
-
-        }
-
-
-        if (soundY < 5) {
-
-            soundY = 5;
-
-        }
-
-
-        if (
-            soundY + 48 >
-            screenHeight
-        ) {
-
-            soundY =
-                screenHeight -
-                53;
-
-        }
-
-
-        item.sound.style.left =
-            soundX + "px";
-
-
-        item.sound.style.top =
-            soundY + "px";
-
-    });
-
-}
-
-
-/* =====================================
-   NÚT CAMERA
-===================================== */
-
-cameraBtn.onclick =
-    async function() {
-
-
-        /*
-         * Chưa mở camera
-         */
-
-        if (!stream) {
-
-            await openCamera();
-
-            return;
-
-        }
-
-
-        /*
-         * Đang mở camera
-         * => CHỤP
-         */
-
-        await takePhoto();
-
-    };
-
-
-/* =====================================
-   QUAY LẠI
-===================================== */
-
-backBtn.onclick =
-    async function() {
-
-
-        /*
-         * Dừng đọc
-         */
-
-        speechSynthesis.cancel();
-
-
-        /*
-         * Xóa vùng chữ
-         */
-
-        clearTextItems();
-
-
-        /*
-         * Mở camera lại
-         */
-
-        await openCamera();
-
-    };
-
-
-/* =====================================
-   XOAY MÀN HÌNH
-===================================== */
-
-window.addEventListener(
-    "resize",
-    function() {
-
-        if (
-            imageWidth &&
-            imageHeight &&
-            photoArea.style.display !==
-            "none"
-        ) {
-
-            positionTextItems();
-
-        }
-
-    }
-);
-
-</script>
-
+        btnPause.onclick = () => {
+            if (!isPaused) {
+                synth.pause();
+                isPaused = true;
+                btnPause.textContent = "▶ Tiếp tục";
+                statusBox.textContent = "Đang tạm dừng...";
+            } else {
+                synth.resume();
+                isPaused = false;
+                btnPause.textContent = "⏸ Tạm dừng";
+            }
+        };
+
+        btnStop.onclick = () => {
+            synth.cancel();
+            statusBox.textContent = "Đã dừng đọc.";
+            resetUI();
+        };
+
+        // Lưu tự động truyện đang dán để lỡ tắt tab không bị mất
+        storyText.value = localStorage.getItem('saved_story') || '';
+        storyText.oninput = () => localStorage.setItem('saved_story', storyText.value);
+    </script>
 </body>
-
 </html>
