@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đọc Văn Bản Tiếng Việt Tự Nhiên</title>
+
     <style>
         :root {
             --primary: #2563eb;
@@ -16,7 +17,8 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont,
+                "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg);
             color: var(--text);
             display: flex;
@@ -160,8 +162,10 @@
 
     <h1>🎙️ Đọc Văn Bản Tiếng Việt</h1>
 
-    <textarea id="text-input"
-        placeholder="Nhập hoặc dán đoạn văn bản tiếng Việt vào đây..."></textarea>
+    <textarea
+        id="text-input"
+        placeholder="Nhập hoặc dán đoạn văn bản tiếng Việt vào đây..."
+    ></textarea>
 
     <div class="controls-grid">
 
@@ -174,15 +178,18 @@
 
         <div class="control-group">
             <label for="rate-range">
-                Tốc độ đọc: <span id="rate-value">1.0x</span>
+                Tốc độ đọc:
+                <span id="rate-value">1.0x</span>
             </label>
 
-            <input type="range"
+            <input
+                type="range"
                 id="rate-range"
                 min="0.5"
                 max="2"
                 step="0.1"
-                value="1">
+                value="1"
+            >
         </div>
 
     </div>
@@ -219,14 +226,10 @@
     let voices = [];
     let sentenceQueue = [];
     let currentIndex = 0;
-
     let isPaused = false;
     let isStopped = true;
 
-    // ==============================
-    // TẢI DANH SÁCH GIỌNG ĐỌC
-    // ==============================
-
+    // TẢI DANH SÁCH GIỌNG ĐỌC TIẾNG VIỆT
     function loadVoices() {
 
         const allVoices = synth.getVoices();
@@ -277,4 +280,162 @@
         speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    // =================
+    // CẬP NHẬT TỐC ĐỘ ĐỌC
+    rateRange.addEventListener('input', () => {
+
+        rateValue.textContent =
+            `${parseFloat(rateRange.value).toFixed(1)}x`;
+
+    });
+
+    // XỬ LÝ VĂN BẢN
+    // KHÔNG TÁCH CÂU TẠI DẤU CHẤM
+    function prepareText(rawText) {
+
+        let cleanText = rawText
+            .replace(/[\r\n]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        // Đọc toàn bộ văn bản trong một lượt
+        return cleanText.length > 0 ? [cleanText] : [];
+
+    }
+
+    // ĐỌC VĂN BẢN
+    function speakNextSentence() {
+
+        if (isStopped || currentIndex >= sentenceQueue.length) {
+
+            isStopped = true;
+            isPaused = false;
+
+            btnPause.textContent = '⏸ Tạm dừng';
+
+            return;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(
+            sentenceQueue[currentIndex]
+        );
+
+        const selectedVoice = voices[voiceSelect.value];
+
+        if (selectedVoice) {
+            utterance.voice = selectedVoice;
+        }
+
+        utterance.lang = 'vi-VN';
+
+        utterance.rate = parseFloat(rateRange.value);
+
+        utterance.onend = () => {
+
+            if (!isStopped && !isPaused) {
+
+                currentIndex++;
+
+                speakNextSentence();
+
+            }
+
+        };
+
+        utterance.onerror = () => {
+
+            isStopped = true;
+            isPaused = false;
+
+            btnPause.textContent = '⏸ Tạm dừng';
+
+        };
+
+        synth.speak(utterance);
+
+    }
+
+    // NÚT BẮT ĐẦU
+    btnPlay.addEventListener('click', () => {
+
+        const text = textInput.value.trim();
+
+        if (!text) return;
+
+        // Nếu đang tạm dừng thì tiếp tục đọc
+        if (isPaused && synth.paused) {
+
+            synth.resume();
+
+            isPaused = false;
+
+            btnPause.textContent = '⏸ Tạm dừng';
+
+            return;
+        }
+
+        // Bắt đầu đọc mới
+        synth.cancel();
+
+        sentenceQueue = prepareText(text);
+
+        currentIndex = 0;
+
+        isStopped = false;
+
+        isPaused = false;
+
+        btnPause.textContent = '⏸ Tạm dừng';
+
+        speakNextSentence();
+
+    });
+
+    // NÚT TẠM DỪNG / TIẾP TỤC
+    btnPause.addEventListener('click', () => {
+
+        if (isStopped) return;
+
+        if (!isPaused) {
+
+            synth.pause();
+
+            isPaused = true;
+
+            btnPause.textContent = '▶ Tiếp tục';
+
+        } else {
+
+            synth.resume();
+
+            isPaused = false;
+
+            btnPause.textContent = '⏸ Tạm dừng';
+
+        }
+
+    });
+
+    // NÚT DỪNG HẲN
+    btnStop.addEventListener('click', () => {
+
+        isStopped = true;
+
+        isPaused = false;
+
+        synth.cancel();
+
+        btnPause.textContent = '⏸ Tạm dừng';
+
+    });
+
+    // TRÁNH KẸT ÂM THANH KHI TẢI LẠI TRANG
+    window.addEventListener('beforeunload', () => {
+
+        synth.cancel();
+
+    });
+
+</script>
+
+</body>
+</html>
