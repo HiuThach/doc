@@ -172,7 +172,7 @@ line-height:1.5
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
 
 const input=$('text-input');
 const reader=$('reader');
@@ -191,16 +191,19 @@ const MAX=160;
 
 let voices=[];
 let chunks=[];
+let fullSpeech='';
+let charMap=[];
+
 let state='stopped';
 let session=0;
 let utterance=null;
+
 let activeEl=null;
-let currentText='';
-let charMap=[];
 let currentStart=0;
-let boundarySupported=false;
-let fallbackTimer=null;
+let currentChunk=0;
 let lastBoundary=-1;
+let pendingPause=false;
+let startTimer=null;
 
 const store={
 get(k){
@@ -273,7 +276,7 @@ msg='📱 iPhone: vào <b>Cài đặt › Trợ năng › Nội dung đọc › 
 }else if(/Android/.test(ua)){
 msg='📱 Android: vào <b>Cài đặt › Chuyển văn bản thành giọng nói</b> để tải dữ liệu giọng Tiếng Việt.';
 }else{
-msg='💻 Có thể dùng Microsoft Edge để thử thêm giọng đọc tiếng Việt.';
+msg='💻 Có thể sử dụng Microsoft Edge để thử thêm giọng đọc tiếng Việt.';
 }
 
 }
@@ -294,13 +297,6 @@ return voices.find(v=>v.voiceURI===voiceSel.value)||voices[0]||null;
 
 /* ---------- XỬ LÝ DẤU CÂU ---------- */
 
-/*
-Dấu phẩy: chuyển thành khoảng trắng.
-Dấu chấm, hỏi, than, hai chấm, chấm phẩy:
-chuyển thành dấu phẩy.
-Giữ nguyên dấu câu trong nội dung hiển thị.
-*/
-
 function toSpeech(s){
 
 return s
@@ -312,7 +308,7 @@ return s
 .replace(/^[,\s]+|[,\s]+$/g,'');
 }
 
-/* ---------- CHIA ĐOẠN HIỂN THỊ ---------- */
+/* ---------- CHIA ĐOẠN ---------- */
 
 const HAS=/[\p{L}\p{N}]/u;
 
@@ -375,40 +371,53 @@ push();
 return res;
 }
 
-/* ---------- GHÉP TOÀN BỘ VĂN BẢN ---------- */
+/* ---------- TẠO BẢN ĐỒ KÝ TỰ CHÍNH XÁC ---------- */
 
 function prepareSpeech(){
 
-currentText='';
+fullSpeech='';
 charMap=[];
 
 chunks.forEach((c,i)=>{
 
 const speech=toSpeech(c.text);
 
-if(!speech)return;
+if(!speech){
+c.start=fullSpeech.length;
+c.end=fullSpeech.length;
+return;
+}
 
-const start=currentText.length;
+/* Thêm khoảng trắng nối các đoạn, không tạo lệnh đọc mới */
 
-currentText+=speech;
+if(fullSpeech.length){
+
+fullSpeech+=' ';
+charMap.push(i);
+
+}
+
+c.start=fullSpeech.length;
+
+fullSpeech+=speech;
+
+/*
+JavaScript dùng chỉ số UTF-16.
+Lập bản đồ theo từng đơn vị ký tự để khớp
+với charIndex mà SpeechSynthesis trả về.
+*/
 
 for(let j=0;j<speech.length;j++){
 charMap.push(i);
 }
 
-c.start=start;
-c.end=currentText.length;
-
-if(i<chunks.length-1){
-currentText+=' ';
-charMap.push(i);
-}
+c.end=fullSpeech.length;
 
 });
 
 }
 
-/* ---------- HIỂN THỊ VÀ TÔ VÀNG ---------- */
+/* ---------- HIỂN THỊ ---------- */
 
 function renderReader(){
 
@@ -433,6 +442,8 @@ reader.appendChild(frag);
 
 function highlight(i){
 
+if(i<0||i>=chunks.length)return;
+
 if(activeEl){
 activeEl.classList.remove('active');
 }
@@ -449,6 +460,8 @@ activeEl.offsetHeight/2;
 
 reader.scrollTop=Math.max(0,top);
 
+currentChunk=i;
+
 status.textContent='🔊 Đang đọc đoạn '+(i+1)+'/'+chunks.length;
 }
 
@@ -458,89 +471,90 @@ reader.style.display=on?'block':'none';
 input.style.display=on?'none':'block';
 }
 
-/* ---------- THEO DÕI VỊ TRÍ ĐỌC ---------- */
+/* ---------- ĐỒNG BỘ TÔ CHỮ VỚI GIỌNG ĐỌC ---------- */
 
 function updateHighlight(charIndex){
 
-if(!chunks.length)return;
+if(state!=='playing'&&state!=='paused')return;
+
+if(typeof charIndex!=='number')return;
 
 const absolute=currentStart+charIndex;
 
-if(absolute<0)return;
+if(absolute<0||absolute>=charMap.length)return;
 
-let i=charMap[absolute];
+const chunkIndex=charMap[absolute];
 
-if(i===undefined){
-i=chunks.length-1;
+if(typeof chunkIndex!=='number')return;
+
+if(chunkIndex!==currentChunk){
+highlight(chunkIndex);
 }
 
-if(i>=0&&i<chunks.length){
-if(!activeEl||+activeEl.dataset.i!==i){
-highlight(i);
-}
-}
 }
 
-/* ---------- ĐỌC MỘT LUỒNG DUY NHẤT ---------- */
+/* ---------- ĐỌC LIỀN MẠCH ---------- */
 
-function startFrom(i){
+function speakFrom(i,paused=false){
 
 session++;
 
 const sess=session;
 
-clearInterval(fallbackTimer);
+clearTimeout(startTimer);
+
+/* Hủy lệnh cũ trước khi khởi động lệnh mới */
+
 synth.cancel();
 
 state='playing';
-currentStart=0;
+pendingPause=paused;
 lastBoundary=-1;
 
-chunks=buildChunks(input.value.trim());
+currentChunk=i;
 
-if(!chunks.length)return;
+if(!chunks.length||i>=chunks.length){
+finish();
+return;
+}
 
-renderReader();
-prepareSpeech();
+currentStart=chunks[i].start;
 
-currentStart=chunks[i]?.start||0;
+const textToRead=fullSpeech.slice(currentStart);
 
-const speech=currentText.slice(currentStart);
-
-if(!speech){
+if(!textToRead.trim()){
 finish();
 return;
 }
 
 showReader(true);
-btnPlay.textContent='⏸ Tạm dừng';
+
+btnPlay.textContent=paused?'▶ Tiếp tục':'⏸ Tạm dừng';
 
 highlight(i);
 
-utterance=new SpeechSynthesisUtterance(speech);
+const u=new SpeechSynthesisUtterance(textToRead);
+
+utterance=u;
 
 const v=curVoice();
 
 if(v){
-utterance.voice=v;
-utterance.lang=v.lang;
+u.voice=v;
+u.lang=v.lang;
 }else{
-utterance.lang='vi-VN';
+u.lang='vi-VN';
 }
 
-utterance.rate=parseFloat(rateEl.value);
+u.rate=parseFloat(rateEl.value);
 
-/* Theo dõi vị trí đọc để tô sáng */
+/* Nhận vị trí ký tự đang được đọc */
 
-boundarySupported=false;
+u.onboundary=e=>{
 
-utterance.onboundary=e=>{
-
-if(sess!==session||state!=='playing')return;
+if(sess!==session)return;
 
 if(typeof e.charIndex==='number'){
-
-boundarySupported=true;
 
 if(e.charIndex!==lastBoundary){
 
@@ -553,27 +567,42 @@ updateHighlight(e.charIndex);
 
 };
 
-utterance.onstart=()=>{
+/* Bắt đầu đọc */
+
+u.onstart=()=>{
 
 if(sess!==session)return;
 
-status.textContent='🔊 Đang đọc liên tục...';
+if(pendingPause){
+
+synth.pause();
+state='paused';
+
+say('Đã tạm dừng.');
+
+}else{
+
+state='playing';
+
+say('🔊 Đang đọc liên tục...');
+
+}
 
 };
 
-/* Dự phòng khi trình duyệt không hỗ trợ onboundary */
+/* Đọc xong toàn bộ */
 
-utterance.onend=()=>{
+u.onend=()=>{
 
 if(sess!==session)return;
-
-clearInterval(fallbackTimer);
 
 finish();
 
 };
 
-utterance.onerror=e=>{
+/* Xử lý lỗi */
+
+u.onerror=e=>{
 
 if(sess!==session)return;
 
@@ -585,40 +614,22 @@ finish();
 
 };
 
-synth.speak(utterance);
+/*
+Chờ một chút sau cancel để Chrome giải phóng
+lệnh đọc trước khi nhận lệnh mới.
+*/
 
-/* Dự phòng tô sáng nếu không có onboundary */
+startTimer=setTimeout(()=>{
 
-let fallbackIndex=i;
+if(sess!==session)return;
 
-fallbackTimer=setInterval(()=>{
+synth.speak(u);
 
-if(sess!==session||state!=='playing')return;
-
-if(!boundarySupported&&synth.speaking){
-
-const elapsed=performance.now()-startTime;
-const estimated=Math.floor(elapsed/3000);
-
-const target=Math.min(
-chunks.length-1,
-i+estimated
-);
-
-if(target!==fallbackIndex){
-fallbackIndex=target;
-highlight(target);
-}
+},150);
 
 }
 
-},1000);
-
-const startTime=performance.now();
-
-}
-
-/* ---------- ĐIỀU KHIỂN ---------- */
+/* ---------- KẾT THÚC ---------- */
 
 function say(t){
 status.textContent=t;
@@ -628,13 +639,13 @@ function finish(){
 
 session++;
 
-clearInterval(fallbackTimer);
-
-state='stopped';
+clearTimeout(startTimer);
 
 synth.cancel();
 
+state='stopped';
 utterance=null;
+pendingPause=false;
 
 btnPlay.textContent='▶ Bắt đầu';
 
@@ -649,11 +660,11 @@ showReader(false);
 say('Đã đọc xong / đã dừng.');
 }
 
+/* ---------- NÚT BẮT ĐẦU / TẠM DỪNG ---------- */
+
 btnPlay.addEventListener('click',()=>{
 
 if(state==='playing'){
-
-session++;
 
 synth.pause();
 
@@ -687,30 +698,36 @@ chunks=buildChunks(text);
 
 if(!chunks.length)return;
 
-startFrom(0);
+prepareSpeech();
+renderReader();
+
+speakFrom(0);
 
 });
 
+/* ---------- DỪNG HẲN ---------- */
+
 btnStop.addEventListener('click',()=>{
 
-synth.cancel();
 finish();
 
 });
 
-/* Bấm đoạn để đọc từ vị trí đó */
+/* ---------- CHỌN ĐOẠN BẤT KỲ ---------- */
 
 reader.addEventListener('click',e=>{
 
 const el=e.target.closest('.chunk');
 
 if(el){
-startFrom(+el.dataset.i);
+
+speakFrom(+el.dataset.i);
+
 }
 
 });
 
-/* ---------- TỐC ĐỘ ---------- */
+/* ---------- ĐIỀU CHỈNH TỐC ĐỘ ---------- */
 
 rateEl.addEventListener('input',()=>{
 
@@ -718,53 +735,40 @@ rateVal.textContent=(+rateEl.value).toFixed(2)+'x';
 
 });
 
-rateEl.addEventListener('change',()=>{
+function restartCurrent(){
+
+if(state!=='playing'&&state!=='paused')return;
+
+const wasPaused=state==='paused';
+
+const position=currentChunk;
 
 store.set('tts-rate',rateEl.value);
 
-if(state==='playing'||state==='paused'){
-
-const wasPaused=state==='paused';
-const current=activeEl?+activeEl.dataset.i:0;
-
-startFrom(current);
-
-if(wasPaused){
-synth.pause();
-state='paused';
-btnPlay.textContent='▶ Tiếp tục';
-}
+speakFrom(position,wasPaused);
 
 }
 
-});
+rateEl.addEventListener('change',restartCurrent);
 
-/* ---------- GIỌNG ĐỌC ---------- */
+/* ---------- ĐỔI GIỌNG ---------- */
 
 voiceSel.addEventListener('change',()=>{
 
 store.set('tts-voice',voiceSel.value);
 
-if(state==='playing'||state==='paused'){
-
-const wasPaused=state==='paused';
-const current=activeEl?+activeEl.dataset.i:0;
-
-startFrom(current);
-
-if(wasPaused){
-synth.pause();
-state='paused';
-btnPlay.textContent='▶ Tiếp tục';
-}
-
-}
+restartCurrent();
 
 });
 
+/* ---------- ĐÓNG TRANG ---------- */
+
 window.addEventListener('beforeunload',()=>{
+
+session++;
+clearTimeout(startTimer);
 synth.cancel();
-clearInterval(fallbackTimer);
+
 });
 
 </script>
