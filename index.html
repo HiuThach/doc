@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -172,7 +171,7 @@ line-height:1.5
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
 
 const input=$('text-input');
 const reader=$('reader');
@@ -191,16 +190,19 @@ const MAX=160;
 
 let voices=[];
 let chunks=[];
+let fullSpeech='';
+let charMap=[];
+
 let state='stopped';
 let session=0;
 let utterance=null;
+
 let activeEl=null;
-let currentText='';
-let charMap=[];
 let currentStart=0;
-let boundarySupported=false;
-let fallbackTimer=null;
+let currentChunk=0;
 let lastBoundary=-1;
+let pendingPause=false;
+let startTimer=null;
 
 const store={
 get(k){
@@ -269,4 +271,4 @@ let msg='';
 if(voices.length<=1){
 
 if(/iPhone|iPad/.test(ua)){
-msg='📱 iPhone: vào <
+msg='📱 iPhon
