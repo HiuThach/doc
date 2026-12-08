@@ -126,7 +126,9 @@ const TOKEN = /(?:\d[.,](?=\d)|[^,.;:!?…"“”()\[\]—–])+[,.;:!?…"“�
 
 function toSpeech(s){
   return s
-    .replace(/\d[.,](?=\d)|[.;:!?…"“”()\[\]—–,\r\n]+/g, m => /^\d[.,]$/.test(m) ? m : ',')
+    .replace(/\d[.,](?=\d)/g, m => m)
+    .replace(/,/g, ' ')
+    .replace(/[.;:!?…"“”()\[\]—–\r\n]+/g, ',')
     .replace(/\s+/g, ' ')
     .replace(/(\s*,\s*)+/g, ', ')
     .replace(/^[,\s]+|[,\s]+$/g, '');
