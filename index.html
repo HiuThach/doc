@@ -271,4 +271,505 @@ let msg='';
 if(voices.length<=1){
 
 if(/iPhone|iPad/.test(ua)){
-msg='📱 iPhon
+msg='📱 iPhone: vào <b>Cài đặt › Trợ năng › Nội dung đọc › Giọng nói › Tiếng Việt</b> để tải thêm giọng.';
+}else if(/Android/.test(ua)){
+msg='📱 Android: vào <b>Cài đặt › Chuyển văn bản thành giọng nói</b> để tải dữ liệu giọng Tiếng Việt.';
+}else{
+msg='💻 Có thể sử dụng Microsoft Edge để thử thêm giọng đọc tiếng Việt.';
+}
+
+}
+
+note.innerHTML=msg;
+note.style.display=msg?'block':'none';
+}
+
+loadVoices();
+
+if('onvoiceschanged' in synth){
+synth.onvoiceschanged=loadVoices;
+}
+
+function curVoice(){
+return voices.find(v=>v.voiceURI===voiceSel.value)||voices[0]||null;
+}
+
+/* ---------- XỬ LÝ DẤU CÂU ---------- */
+
+function toSpeech(s){
+
+return s
+.replace(/,/g,' ')
+.replace(/[.;:!?…]+/g,',')
+.replace(/[\r\n]+/g,' ')
+.replace(/\s+/g,' ')
+.replace(/(\s*,\s*)+/g,',')
+.replace(/^[,\s]+|[,\s]+$/g,'');
+}
+
+/* ---------- CHIA ĐOẠN ---------- */
+
+const HAS=/[\p{L}\p{N}]/u;
+
+const TOKEN=/[^.!?;:,…]+[.!?;:,…]*|[.!?;:,…]+/g;
+
+function splitLong(p){
+
+const out=[];
+
+while(p.length>MAX){
+
+let i=p.lastIndexOf(' ',MAX);
+
+if(i<20)i=MAX;
+
+out.push(p.slice(0,i));
+p=p.slice(i);
+}
+
+out.push(p);
+
+return out;
+}
+
+function buildChunks(text){
+
+const pieces=(text.match(TOKEN)||[]).flatMap(splitLong);
+
+const res=[];
+let cur='';
+
+function push(){
+
+if(cur&&HAS.test(cur)){
+res.push({text:cur});
+}else if(cur&&res.length){
+res[res.length-1].text+=cur;
+}
+
+cur='';
+}
+
+for(const p of pieces){
+
+if(!HAS.test(p)){
+cur+=p;
+continue;
+}
+
+if(cur&&HAS.test(cur)&&
+(cur.length>=MIN||cur.length+p.length>MAX)){
+push();
+}
+
+cur+=p;
+}
+
+push();
+
+return res;
+}
+
+/* ---------- TẠO BẢN ĐỒ KÝ TỰ CHÍNH XÁC ---------- */
+
+function prepareSpeech(){
+
+fullSpeech='';
+charMap=[];
+
+chunks.forEach((c,i)=>{
+
+const speech=toSpeech(c.text);
+
+if(!speech){
+c.start=fullSpeech.length;
+c.end=fullSpeech.length;
+return;
+}
+
+/* Thêm khoảng trắng nối các đoạn, không tạo lệnh đọc mới */
+
+if(fullSpeech.length){
+
+fullSpeech+=' ';
+charMap.push(i);
+
+}
+
+c.start=fullSpeech.length;
+
+fullSpeech+=speech;
+
+/*
+JavaScript dùng chỉ số UTF-16.
+Lập bản đồ theo từng đơn vị ký tự để khớp
+với charIndex mà SpeechSynthesis trả về.
+*/
+
+for(let j=0;j<speech.length;j++){
+charMap.push(i);
+}
+
+c.end=fullSpeech.length;
+
+});
+
+}
+
+/* ---------- HIỂN THỊ ---------- */
+
+function renderReader(){
+
+reader.innerHTML='';
+
+const frag=document.createDocumentFragment();
+
+chunks.forEach((c,i)=>{
+
+const span=document.createElement('span');
+
+span.className='chunk';
+span.dataset.i=i;
+span.textContent=c.text;
+
+frag.appendChild(span);
+
+});
+
+reader.appendChild(frag);
+}
+
+function highlight(i){
+
+if(i<0||i>=chunks.length)return;
+
+if(activeEl){
+activeEl.classList.remove('active');
+}
+
+activeEl=reader.children[i]||null;
+
+if(!activeEl)return;
+
+activeEl.classList.add('active');
+
+const top=activeEl.offsetTop-
+reader.clientHeight/2+
+activeEl.offsetHeight/2;
+
+reader.scrollTop=Math.max(0,top);
+
+currentChunk=i;
+
+status.textContent='🔊 Đang đọc đoạn '+(i+1)+'/'+chunks.length;
+}
+
+function showReader(on){
+
+reader.style.display=on?'block':'none';
+input.style.display=on?'none':'block';
+}
+
+/* ---------- ĐỒNG BỘ TÔ CHỮ VỚI GIỌNG ĐỌC ---------- */
+
+function updateHighlight(charIndex){
+
+if(state!=='playing'&&state!=='paused')return;
+
+if(typeof charIndex!=='number')return;
+
+const absolute=currentStart+charIndex;
+
+if(absolute<0||absolute>=charMap.length)return;
+
+const chunkIndex=charMap[absolute];
+
+if(typeof chunkIndex!=='number')return;
+
+if(chunkIndex!==currentChunk){
+highlight(chunkIndex);
+}
+
+}
+
+/* ---------- ĐỌC LIỀN MẠCH ---------- */
+
+function speakFrom(i,paused=false){
+
+session++;
+
+const sess=session;
+
+clearTimeout(startTimer);
+
+/* Hủy lệnh cũ trước khi khởi động lệnh mới */
+
+synth.cancel();
+
+state='playing';
+pendingPause=paused;
+lastBoundary=-1;
+
+currentChunk=i;
+
+if(!chunks.length||i>=chunks.length){
+finish();
+return;
+}
+
+currentStart=chunks[i].start;
+
+const textToRead=fullSpeech.slice(currentStart);
+
+if(!textToRead.trim()){
+finish();
+return;
+}
+
+showReader(true);
+
+btnPlay.textContent=paused?'▶ Tiếp tục':'⏸ Tạm dừng';
+
+highlight(i);
+
+const u=new SpeechSynthesisUtterance(textToRead);
+
+utterance=u;
+
+const v=curVoice();
+
+if(v){
+u.voice=v;
+u.lang=v.lang;
+}else{
+u.lang='vi-VN';
+}
+
+u.rate=parseFloat(rateEl.value);
+
+/* Nhận vị trí ký tự đang được đọc */
+
+u.onboundary=e=>{
+
+if(sess!==session)return;
+
+if(typeof e.charIndex==='number'){
+
+if(e.charIndex!==lastBoundary){
+
+lastBoundary=e.charIndex;
+updateHighlight(e.charIndex);
+
+}
+
+}
+
+};
+
+/* Bắt đầu đọc */
+
+u.onstart=()=>{
+
+if(sess!==session)return;
+
+if(pendingPause){
+
+synth.pause();
+state='paused';
+
+say('Đã tạm dừng.');
+
+}else{
+
+state='playing';
+
+say('🔊 Đang đọc liên tục...');
+
+}
+
+};
+
+/* Đọc xong toàn bộ */
+
+u.onend=()=>{
+
+if(sess!==session)return;
+
+finish();
+
+};
+
+/* Xử lý lỗi */
+
+u.onerror=e=>{
+
+if(sess!==session)return;
+
+if(e.error==='interrupted'||e.error==='canceled')return;
+
+say('⚠ Lỗi giọng đọc: '+e.error);
+
+finish();
+
+};
+
+/*
+Chờ một chút sau cancel để Chrome giải phóng
+lệnh đọc trước khi nhận lệnh mới.
+*/
+
+startTimer=setTimeout(()=>{
+
+if(sess!==session)return;
+
+synth.speak(u);
+
+},150);
+
+}
+
+/* ---------- KẾT THÚC ---------- */
+
+function say(t){
+status.textContent=t;
+}
+
+function finish(){
+
+session++;
+
+clearTimeout(startTimer);
+
+synth.cancel();
+
+state='stopped';
+utterance=null;
+pendingPause=false;
+
+btnPlay.textContent='▶ Bắt đầu';
+
+if(activeEl){
+activeEl.classList.remove('active');
+}
+
+activeEl=null;
+
+showReader(false);
+
+say('Đã đọc xong / đã dừng.');
+}
+
+/* ---------- NÚT BẮT ĐẦU / TẠM DỪNG ---------- */
+
+btnPlay.addEventListener('click',()=>{
+
+if(state==='playing'){
+
+synth.pause();
+
+state='paused';
+
+btnPlay.textContent='▶ Tiếp tục';
+
+say('Đã tạm dừng.');
+
+return;
+}
+
+if(state==='paused'){
+
+synth.resume();
+
+state='playing';
+
+btnPlay.textContent='⏸ Tạm dừng';
+
+say('🔊 Đang tiếp tục đọc...');
+
+return;
+}
+
+const text=input.value.trim();
+
+if(!text)return;
+
+chunks=buildChunks(text);
+
+if(!chunks.length)return;
+
+prepareSpeech();
+renderReader();
+
+speakFrom(0);
+
+});
+
+/* ---------- DỪNG HẲN ---------- */
+
+btnStop.addEventListener('click',()=>{
+
+finish();
+
+});
+
+/* ---------- CHỌN ĐOẠN BẤT KỲ ---------- */
+
+reader.addEventListener('click',e=>{
+
+const el=e.target.closest('.chunk');
+
+if(el){
+
+speakFrom(+el.dataset.i);
+
+}
+
+});
+
+/* ---------- ĐIỀU CHỈNH TỐC ĐỘ ---------- */
+
+rateEl.addEventListener('input',()=>{
+
+rateVal.textContent=(+rateEl.value).toFixed(2)+'x';
+
+});
+
+function restartCurrent(){
+
+if(state!=='playing'&&state!=='paused')return;
+
+const wasPaused=state==='paused';
+
+const position=currentChunk;
+
+store.set('tts-rate',rateEl.value);
+
+speakFrom(position,wasPaused);
+
+}
+
+rateEl.addEventListener('change',restartCurrent);
+
+/* ---------- ĐỔI GIỌNG ---------- */
+
+voiceSel.addEventListener('change',()=>{
+
+store.set('tts-voice',voiceSel.value);
+
+restartCurrent();
+
+});
+
+/* ---------- ĐÓNG TRANG ---------- */
+
+window.addEventListener('beforeunload',()=>{
+
+session++;
+clearTimeout(startTimer);
+synth.cancel();
+
+});
+
+</script>
+</body>
+</html>
