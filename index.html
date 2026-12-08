@@ -1,306 +1,284 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đọc Văn Bản Tiếng Việt Tự Nhiên</title>
-    <style>
-        :root {
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --bg: #f8fafc;
-            --card: #ffffff;
-            --text: #1e293b;
-            --border: #cbd5e1;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
-        }
-        .container {
-            background: var(--card);
-            width: 100%;
-            max-width: 720px;
-            padding: 28px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
-        }
-        h1 {
-            margin-top: 0;
-            font-size: 1.5rem;
-            text-align: center;
-            color: var(--primary);
-        }
-        textarea {
-            width: 100%;
-            height: 220px;
-            padding: 14px;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            font-size: 16px;
-            line-height: 1.6;
-            resize: vertical;
-            box-sizing: border-box;
-            margin-bottom: 18px;
-            font-family: inherit;
-        }
-        textarea:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-        }
-        .controls-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-        @media (max-width: 600px) {
-            .controls-grid { grid-template-columns: 1fr; }
-        }
-        .control-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        label {
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
-        select, input[type="range"] {
-            padding: 10px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            font-size: 15px;
-            background: #fff;
-        }
-        .buttons {
-            display: flex;
-            gap: 12px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-        button {
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: 600;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-            flex: 1;
-            min-width: 130px;
-        }
-        #btn-play {
-            background-color: var(--primary);
-            color: white;
-        }
-        #btn-play:hover { background-color: var(--primary-hover); }
-        #btn-pause {
-            background-color: #f59e0b;
-            color: white;
-        }
-        #btn-pause:hover { background-color: #d97706; }
-        #btn-stop {
-            background-color: #ef4444;
-            color: white;
-        }
-        #btn-stop:hover { background-color: #dc2626; }
-        .note {
-            margin-top: 18px;
-            font-size: 0.85rem;
-            color: #64748b;
-            text-align: center;
-            background: #f1f5f9;
-            padding: 10px;
-            border-radius: 8px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Đọc Văn Bản Tiếng Việt</title>
+<style>
+:root{--primary:#2563eb;--bg:#f8fafc;--card:#fff;--text:#1e293b;--border:#cbd5e1;--hl:#fde68a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--border:#475569;--hl:#854d0e}}
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:16px;display:flex;justify-content:center}
+.container{background:var(--card);width:100%;max-width:720px;padding:22px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,.06)}
+h1{margin:0 0 14px;font-size:1.4rem;text-align:center;color:var(--primary)}
+textarea,#reader{width:100%;height:46vh;min-height:220px;padding:14px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:17px;line-height:1.8;background:transparent;color:inherit;margin-bottom:16px}
+textarea{resize:vertical}
+textarea:focus{outline:none;border-color:var(--primary)}
+#reader{display:none;overflow-y:auto;white-space:pre-wrap;position:relative;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+.chunk{cursor:pointer;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+.chunk.active{background:var(--hl)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.grp{display:flex;flex-direction:column;gap:6px}
+label{font-weight:600;font-size:.9rem}
+select{padding:10px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--card);color:inherit;width:100%}
+input[type=range]{width:100%;margin:8px 0}
+.btns{display:flex;gap:12px}
+button{flex:1;padding:13px;font-size:16px;font-weight:600;border:none;border-radius:8px;cursor:pointer;color:#fff}
+#btn-play{background:var(--primary)}
+#btn-stop{background:#ef4444}
+.status{font-size:.85rem;color:#64748b;margin-bottom:10px;min-height:1.2em}
+.note{margin-top:14px;font-size:.85rem;color:#64748b;background:rgba(100,116,139,.12);padding:10px;border-radius:8px;display:none;line-height:1.5}
+</style>
 </head>
 <body>
-
 <div class="container">
-    <h1>🎙️ Đọc Văn Bản Tiếng Việt</h1>
-    
-    <textarea id="text-input" placeholder="Nhập hoặc dán đoạn văn bản tiếng Việt vào đây..."></textarea>
+  <h1>🎙️ Đọc Văn Bản Tiếng Việt</h1>
+  <textarea id="text-input" placeholder="Nhập hoặc dán văn bản tiếng Việt vào đây..."></textarea>
+  <div id="reader" aria-live="off"></div>
 
-    <div class="controls-grid">
-        <div class="control-group">
-            <label for="voice-select">Chọn giọng đọc:</label>
-            <select id="voice-select">
-                <option value="">Đang tải danh sách giọng...</option>
-            </select>
-        </div>
-
-        <div class="control-group">
-            <label for="rate-range">Tốc độ đọc: <span id="rate-value">1.0x</span></label>
-            <input type="range" id="rate-range" min="0.5" max="2" step="0.1" value="1">
-        </div>
+  <div class="grid">
+    <div class="grp">
+      <label for="voice-select">Giọng đọc (chỉ tiếng Việt)</label>
+      <select id="voice-select"><option>Đang tải giọng...</option></select>
     </div>
-
-    <div class="buttons">
-        <button id="btn-play">▶ Bắt đầu</button>
-        <button id="btn-pause">⏸ Tạm dừng</button>
-        <button id="btn-stop">⏹ Dừng hẳn</button>
+    <div class="grp">
+      <label for="rate-range">Tốc độ: <span id="rate-value">1.00x</span></label>
+      <input type="range" id="rate-range" min="0.6" max="1.6" step="0.05" value="1">
     </div>
+  </div>
 
-    <div class="note">
-        💡 <b>Mẹo để giọng thật nhất như người:</b> Hãy mở trang web này bằng trình duyệt <b>Microsoft Edge</b> và chọn giọng <i>Microsoft HoaiMy (Nữ)</i> hoặc <i>Microsoft NamMinh (Nam)</i>.
-    </div>
+  <div id="status" class="status">Sẵn sàng.</div>
+  <div class="btns">
+    <button id="btn-play">▶ Bắt đầu</button>
+    <button id="btn-stop">⏹ Dừng hẳn</button>
+  </div>
+  <div class="note" id="note"></div>
 </div>
 
 <script>
-    const textInput = document.getElementById('text-input');
-    const voiceSelect = document.getElementById('voice-select');
-    const rateRange = document.getElementById('rate-range');
-    const rateValue = document.getElementById('rate-value');
-    const btnPlay = document.getElementById('btn-play');
-    const btnPause = document.getElementById('btn-pause');
-    const btnStop = document.getElementById('btn-stop');
+const $ = id => document.getElementById(id);
+const input = $('text-input'), reader = $('reader'), voiceSel = $('voice-select'),
+      rateEl = $('rate-range'), rateVal = $('rate-value'), btnPlay = $('btn-play'),
+      btnStop = $('btn-stop'), note = $('note');
+const synth = window.speechSynthesis;
 
-    const synth = window.speechSynthesis;
-    let voices = [];
-    let sentenceQueue = [];
-    let currentIndex = 0;
-    let isPaused = false;
-    let isStopped = true;
+const MIN = 50, MAX = 160, LOOKAHEAD = 3;
+let voices = [], chunks = [], idx = 0, nextQ = 0, session = 0, state = 'stopped';
 
-    // Tải danh sách giọng đọc tiếng Việt
-    function loadVoices() {
-        const allVoices = synth.getVoices();
-        // Lọc ưu tiên giọng tiếng Việt (vi-VN)
-        voices = allVoices.filter(v => v.lang.toLowerCase().includes('vi'));
-        
-        // Nếu thiết bị không có sẵn giọng Việt thì lấy tất cả để dự phòng
-        if (voices.length === 0) {
-            voices = allVoices;
-        }
+/* ---------- Cài đặt đã lưu ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+rateEl.value = store.get('tts-rate') || 1;
+rateVal.textContent = (+rateEl.value).toFixed(2) + 'x';
 
-        voiceSelect.innerHTML = '';
-        voices.forEach((voice, index) => {
-            const option = document.createElement('option');
-            option.textContent = `${voice.name} (${voice.lang})`;
-            option.value = index;
-            // Tự động chọn giọng HoaiMy hoặc Google Tiếng Việt nếu có
-            if (voice.name.includes('HoaiMy') || voice.name.includes('Google Tiếng Việt')) {
-                option.selected = true;
-            }
-            voiceSelect.appendChild(option);
-        });
-    }
+/* ---------- Giọng đọc: chỉ tiếng Việt ---------- */
+function score(v){
+  const n = v.name;
+  let s = 0;
+  if (/HoaiMy|NamMinh/i.test(n)) s += 5;
+  if (/Natural|Online/i.test(n)) s += 4;
+  if (/Premium|Enhanced|Nâng cao/i.test(n)) s += 3;
+  if (/Google/i.test(n)) s += 1;
+  return s;
+}
+let tries = 0;
+function loadVoices(){
+  voices = synth.getVoices()
+    .filter(v => v.lang.replace('_','-').toLowerCase().startsWith('vi'))
+    .sort((a,b) => score(b) - score(a));
+  if (!voices.length && tries++ < 10) { setTimeout(loadVoices, 400); }
+  const saved = store.get('tts-voice');
+  voiceSel.innerHTML = '';
+  if (!voices.length) {
+    voiceSel.innerHTML = '<option value="">Giọng mặc định của máy (vi-VN)</option>';
+  }
+  voices.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v.voiceURI;
+    o.textContent = v.name + (v.localService ? '' : ' ☁');
+    voiceSel.appendChild(o);
+  });
+  if (saved && voices.some(v => v.voiceURI === saved)) voiceSel.value = saved;
+  showHint();
+}
+function showHint(){
+  const ua = navigator.userAgent;
+  let msg = '';
+  if (voices.length <= 1) {
+    if (/iPhone|iPad/.test(ua)) msg = '📱 iPhone: vào <b>Cài đặt › Trợ năng › Nội dung đọc › Giọng nói › Tiếng Việt</b>, tải thêm giọng (bản Nâng cao/Enhanced) để có nhiều lựa chọn.';
+    else if (/Android/.test(ua)) msg = '📱 Android: vào <b>Cài đặt › Quản lý chung › Chuyển văn bản thành giọng nói</b> (công cụ Google), tải dữ liệu giọng <b>Tiếng Việt</b>; dùng Chrome để thấy giọng Google.';
+    else msg = '💻 Dùng trình duyệt <b>Microsoft Edge</b> để có giọng tự nhiên <i>HoaiMy</i> / <i>NamMinh</i>.';
+  }
+  note.innerHTML = msg;
+  note.style.display = msg ? 'block' : 'none';
+}
+loadVoices();
+if ('onvoiceschanged' in synth) synth.onvoiceschanged = loadVoices;
+const curVoice = () => voices.find(v => v.voiceURI === voiceSel.value) || voices[0] || null;
 
-    loadVoices();
-    if (speechSynthesis.onvoiceschanged !== undefined) {
-        speechSynthesis.onvoiceschanged = loadVoices;
-    }
+/* ---------- Xử lý văn bản ---------- */
+const HAS = /[\p{L}\p{N}]/u;
+// Tách tại MỌI dấu câu; xuống dòng KHÔNG tách; số kiểu 3.5 / 1,000 giữ nguyên
+const TOKEN = /(?:\d[.,](?=\d)|[^,.;:!?…"“”()\[\]—–])+[,.;:!?…"“”()\[\]—–\s]*|[,.;:!?…"“”()\[\]—–\s]+/g;
 
-    // Cập nhật hiển thị tốc độ
-    rateRange.addEventListener('input', () => {
-        rateValue.textContent = `${parseFloat(rateRange.value).toFixed(1)}x`;
-    });
+function toSpeech(s){
+  return s
+    .replace(/\d[.,](?=\d)|[.;:!?…"“”()\[\]—–,\r\n]+/g, m => /^\d[.,]$/.test(m) ? m : ',')
+    .replace(/\s+/g, ' ')
+    .replace(/(\s*,\s*)+/g, ', ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+}
+function splitLong(p){
+  const out = [];
+  while (p.length > MAX) {
+    let i = p.lastIndexOf(' ', MAX);
+    if (i < 20) i = MAX;
+    out.push(p.slice(0, i)); p = p.slice(i);
+  }
+  out.push(p);
+  return out;
+}
+function buildChunks(text){
+  const pieces = (text.match(TOKEN) || []).flatMap(splitLong);
+  const res = [];
+  let cur = '';
+  const push = () => { if (cur && HAS.test(cur)) res.push({ text: cur, speech: toSpeech(cur) }); else if (cur && res.length) res[res.length-1].text += cur; cur = ''; };
+  for (const p of pieces) {
+    if (!HAS.test(p)) { cur += p; continue; }
+    if (cur && HAS.test(cur) && (cur.length >= MIN || cur.length + p.length > MAX)) push();
+    cur += p;
+  }
+  push();
+  return res;
+}
+function renderReader(){
+  reader.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  chunks.forEach((c, i) => {
+    const s = document.createElement('span');
+    s.className = 'chunk'; s.dataset.i = i; s.textContent = c.text;
+    frag.appendChild(s);
+  });
+  reader.appendChild(frag);
+}
 
-    // Xử lý văn bản: Xóa ngắt dòng để đọc liền mạch, tách câu tại dấu chấm để nghỉ cực ngắn
-    function prepareText(rawText) {
-        // 1. Thay thế mọi ký tự xuống dòng bằng dấu cách để không bị ngắt quãng khi xuống dòng
-        let cleanText = rawText.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-        
-        // 2. Tách thành các câu dựa theo dấu chấm (.), chấm hỏi (?), chấm than (!) nhưng giữ nguyên dấu
-        // Giúp chuyển tiếp giữa các câu cực nhanh mà không bị khựng lâu
-        let sentences = cleanText.match(/[^.!?]+[.!?]*/g) || [];
-        return sentences.map(s => s.trim()).filter(s => s.length > 0);
-    }
+/* ---------- Tô nền + cuộn giữa ---------- */
+let activeEl = null;
+function highlight(i){
+  if (activeEl) activeEl.classList.remove('active');
+  activeEl = reader.children[i] || null;
+  if (!activeEl) return;
+  activeEl.classList.add('active');
+  const top = activeEl.offsetTop - reader.clientHeight / 2 + activeEl.offsetHeight / 2;
+  reader.scrollTop = Math.max(0, top);
+}
+function showReader(on){
+  reader.style.display = on ? 'block' : 'none';
+  input.style.display = on ? 'none' : 'block';
+}
 
-    // Hàm đọc từng câu nối tiếp nhau siêu nhanh
-    function speakNextSentence() {
-        if (isStopped || currentIndex >= sentenceQueue.length) {
-            isStopped = true;
-            btnPause.textContent = '⏸ Tạm dừng';
-            return;
-        }
+/* ---------- Phát âm ---------- */
+const status = $('status');
+const say = t => { status.textContent = t; };
+let started = new Set(), timer = null, shown = -1, sim = false, shownAt = 0;
+const minMs = i => Math.max(300, chunks[i].speech.length / (40 * parseFloat(rateEl.value)) * 1000);
+const estMs = i => Math.max(1200, chunks[i].speech.length / (12 * parseFloat(rateEl.value)) * 1400 + 800);
 
-        const utterance = new SpeechSynthesisUtterance(sentenceQueue[currentIndex]);
-        const selectedVoice = voices[voiceSelect.value];
-        if (selectedVoice) {
-            utterance.voice = selectedVoice;
-        }
-        utterance.lang = 'vi-VN';
-        utterance.rate = parseFloat(rateRange.value);
+// Chuyển tô nền sang đoạn j; có đồng hồ dự phòng nếu giọng đọc không gửi tín hiệu (không loa/không có giọng)
+function setCur(j, sess){
+  if (sess !== session || j < shown || j === shown) return;
+  shown = j; idx = j; shownAt = performance.now();
+  highlight(j); pump(sess);
+  say((sim ? '⚠ Chế độ mô phỏng (không nhận được tín hiệu từ giọng đọc) – ' : '🔊 ') + 'đoạn ' + (j + 1) + '/' + chunks.length);
+  clearTimeout(timer);
+  const wait = () => {
+    if (sess !== session || shown !== j) return;
+    if (started.has(j) && synth.speaking) { timer = setTimeout(wait, 1500); return; }
+    if (j >= chunks.length - 1) { synth.cancel(); finish(); return; }
+    sim = true;
+    setCur(j + 1, sess);
+  };
+  timer = setTimeout(wait, estMs(j));
+}
+function queue(i, sess){
+  const u = new SpeechSynthesisUtterance(chunks[i].speech);
+  const v = curVoice();
+  if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'vi-VN'; }
+  u.rate = parseFloat(rateEl.value);
+  u.onstart = () => { if (sess === session) { started.add(i); if (!sim) setCur(i, sess); } };
+  u.onend = () => {
+    if (sess !== session) return;
+    started.add(i);
+    if (i < shown) return;
+    // Kết thúc nhanh bất thường = giọng đọc không thật sự phát âm -> chuyển sang đếm giờ
+    if (sim || i > shown || performance.now() - shownAt < minMs(i)) { sim = true; return; }
+    if (i >= chunks.length - 1) finish(); else setCur(i + 1, sess);
+  };
+  u.onerror = e => {
+    if (sess !== session || e.error === 'interrupted' || e.error === 'canceled') return;
+    say('⚠ Lỗi giọng đọc: ' + e.error + (voices.length ? '' : ' – máy chưa có giọng tiếng Việt'));
+    if (i >= chunks.length - 1) finish(); else setCur(i + 1, sess);
+  };
+  synth.speak(u);
+}
+function pump(sess){
+  while (sess === session && nextQ < chunks.length && nextQ < idx + LOOKAHEAD) queue(nextQ++, sess);
+}
+function startFrom(i){
+  session++;
+  const sess = session;
+  clearTimeout(timer);
+  synth.cancel();
+  state = 'playing'; sim = false; shown = -1; started = new Set();
+  btnPlay.textContent = '⏸ Tạm dừng';
+  showReader(true);
+  idx = i; nextQ = i;
+  setCur(i, sess);
+  setTimeout(() => pump(sess), 60);
+}
+function finish(){
+  session++;
+  clearTimeout(timer);
+  state = 'stopped'; idx = 0;
+  btnPlay.textContent = '▶ Bắt đầu';
+  if (activeEl) activeEl.classList.remove('active');
+  activeEl = null;
+  showReader(false);
+  say('Đã đọc xong / đã dừng.');
+}
 
-        utterance.onend = () => {
-            if (!isStopped && !isPaused) {
-                currentIndex++;
-                // Đọc câu tiếp theo ngay lập tức (nghỉ cực ngắn tự nhiên của dấu chấm)
-                speakNextSentence();
-            }
-        };
+/* ---------- Nút điều khiển ---------- */
+btnPlay.addEventListener('click', () => {
+  if (state === 'playing') {            // tạm dừng (huỷ & nhớ vị trí: ổn định trên iOS/Android)
+    session++; clearTimeout(timer); synth.cancel();
+    state = 'paused';
+    btnPlay.textContent = '▶ Tiếp tục';
+    return;
+  }
+  if (state === 'paused') { startFrom(idx); return; }
+  const text = input.value.trim();
+  if (!text) return;
+  chunks = buildChunks(text);
+  if (!chunks.length) return;
+  renderReader();
+  startFrom(0);
+});
+btnStop.addEventListener('click', () => { synth.cancel(); finish(); });
 
-        utterance.onerror = () => {
-            isStopped = true;
-        };
+reader.addEventListener('click', e => {
+  const el = e.target.closest('.chunk');
+  if (el) startFrom(+el.dataset.i);
+});
 
-        synth.speak(utterance);
-    }
+function restartIfPlaying(){ if (state === 'playing') startFrom(idx); }
+rateEl.addEventListener('input', () => { rateVal.textContent = (+rateEl.value).toFixed(2) + 'x'; });
+rateEl.addEventListener('change', () => { store.set('tts-rate', rateEl.value); restartIfPlaying(); });
+voiceSel.addEventListener('change', () => { store.set('tts-voice', voiceSel.value); restartIfPlaying(); });
 
-    // Nút Bắt đầu
-    btnPlay.addEventListener('click', () => {
-        const text = textInput.value.trim();
-        if (!text) return;
-
-        // Nếu đang tạm dừng thì đọc tiếp
-        if (isPaused && synth.paused) {
-            synth.resume();
-            isPaused = false;
-            btnPause.textContent = '⏸ Tạm dừng';
-            return;
-        }
-
-        // Bắt đầu đọc mới từ đầu
-        synth.cancel();
-        sentenceQueue = prepareText(text);
-        currentIndex = 0;
-        isStopped = false;
-        isPaused = false;
-        btnPause.textContent = '⏸ Tạm dừng';
-        
-        speakNextSentence();
-    });
-
-    // Nút Tạm dừng / Tiếp tục
-    btnPause.addEventListener('click', () => {
-        if (isStopped) return;
-
-        if (!isPaused) {
-            synth.pause();
-            isPaused = true;
-            btnPause.textContent = '▶ Tiếp tục';
-        } else {
-            synth.resume();
-            isPaused = false;
-            btnPause.textContent = '⏸ Tạm dừng';
-        }
-    });
-
-    // Nút Dừng hẳn
-    btnStop.addEventListener('click', () => {
-        isStopped = true;
-        isPaused = false;
-        synth.cancel();
-        btnPause.textContent = '⏸ Tạm dừng';
-    });
-
-    // Tránh lỗi kẹt âm thanh khi tải lại trang
-    window.addEventListener('beforeunload', () => {
-        synth.cancel();
-    });
+window.addEventListener('beforeunload', () => synth.cancel());
 </script>
-
 </body>
 </html>
