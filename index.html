@@ -63,7 +63,10 @@ const input = $('text-input'), reader = $('reader'), voiceSel = $('voice-select'
       btnStop = $('btn-stop'), note = $('note');
 const synth = window.speechSynthesis;
 
-const MIN = 50, MAX = 160, LOOKAHEAD = 3;
+// Chỉ chia đoạn khi quá dài, không chia ở dấu câu.
+// Đoạn dài hơn giúp giảm số lần chuyển SpeechSynthesisUtterance và giảm khựng.
+const MAX = 1400;
+const LOOKAHEAD = 3;
 let voices = [], chunks = [], idx = 0, nextQ = 0, session = 0, state = 'stopped';
 
 /* ---------- Cài đặt đã lưu ---------- */
@@ -89,12 +92,10 @@ function loadVoices(){
   voices = synth.getVoices()
     .filter(v => v.lang.replace('_','-').toLowerCase().startsWith('vi'))
     .sort((a,b) => score(b) - score(a));
-  if (!voices.length && tries++ < 10) { setTimeout(loadVoices, 400); }
+  if (!voices.length && tries++ < 10) setTimeout(loadVoices, 400);
   const saved = store.get('tts-voice');
   voiceSel.innerHTML = '';
-  if (!voices.length) {
-    voiceSel.innerHTML = '<option value="">Giọng mặc định của máy (vi-VN)</option>';
-  }
+  if (!voices.length) voiceSel.innerHTML = '<option value="">Giọng mặc định của máy (vi-VN)</option>';
   voices.forEach(v => {
     const o = document.createElement('option');
     o.value = v.voiceURI;
@@ -119,43 +120,43 @@ loadVoices();
 if ('onvoiceschanged' in synth) synth.onvoiceschanged = loadVoices;
 const curVoice = () => voices.find(v => v.voiceURI === voiceSel.value) || voices[0] || null;
 
-/* ---------- Xử lý văn bản ---------- */
+/* ---------- Chuẩn hóa văn bản đọc ---------- */
 const HAS = /[\p{L}\p{N}]/u;
-// Tách tại MỌI dấu câu; xuống dòng KHÔNG tách; số kiểu 3.5 / 1,000 giữ nguyên
-const TOKEN = /(?:\d[.,](?=\d)|[^,.;:!?…"“”()\[\]—–])+[,.;:!?…"“”()\[\]—–\s]*|[,.;:!?…"“”()\[\]—–\s]+/g;
-
 function toSpeech(s){
   return s
-    .replace(/\d[.,](?=\d)/g, m => m)
-    .replace(/,/g, ' ')
-    .replace(/[.;:!?…"“”()\[\]—–]+/g, ',')
+    // Giữ nguyên dấu phân cách trong số thập phân / số có dấu phẩy hàng nghìn.
+    .replace(/(\d)[.,](?=\d)/g, '$1§')
+    // Dấu chấm, chấm phẩy, hai chấm, hỏi, than... chuyển thành dấu phẩy để ngắt nhẹ.
+    .replace(/[.;:!?…]+/g, ',')
+    // Ngoặc kép, ngoặc đơn và gạch ngang không tạo khoảng nghỉ riêng.
+    .replace(/["“”‘’'()\[\]—–-]+/g, ' ')
+    // Xuống dòng đơn hoặc nhiều dòng đều thành khoảng trắng.
     .replace(/[\r\n]+/g, ' ')
+    .replace(/§/g, '.')
     .replace(/\s+/g, ' ')
-    .replace(/(\s*,\s*)+/g, ', ')
-    .replace(/^[,\s]+|[,\s]+$/g, '');
+    .replace(/(,\s*)+/g, ', ')
+    .replace(/^\s*,+|,+\s*$/g, '')
+    .trim();
 }
-function splitLong(p){
+
+/* ---------- Chia đoạn chỉ theo độ dài ---------- */
+function splitLong(text){
   const out = [];
-  while (p.length > MAX) {
-    let i = p.lastIndexOf(' ', MAX);
-    if (i < 20) i = MAX;
-    out.push(p.slice(0, i)); p = p.slice(i);
+  let rest = text;
+  while (rest.length > MAX) {
+    let cut = rest.lastIndexOf(' ', MAX);
+    if (cut < MAX * 0.55) cut = MAX;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
   }
-  out.push(p);
+  if (rest) out.push(rest);
   return out;
 }
 function buildChunks(text){
-  const pieces = (text.match(TOKEN) || []).flatMap(splitLong);
-  const res = [];
-  let cur = '';
-  const push = () => { if (cur && HAS.test(cur)) res.push({ text: cur, speech: toSpeech(cur) }); else if (cur && res.length) res[res.length-1].text += cur; cur = ''; };
-  for (const p of pieces) {
-    if (!HAS.test(p)) { cur += p; continue; }
-    if (cur && HAS.test(cur) && (cur.length >= MIN || cur.length + p.length > MAX)) push();
-    cur += p;
-  }
-  push();
-  return res;
+  return splitLong(text.trim())
+    .filter(part => HAS.test(part))
+    .map(part => ({ text: part, speech: toSpeech(part) }))
+    .filter(part => part.speech);
 }
 function renderReader(){
   reader.innerHTML = '';
@@ -186,65 +187,78 @@ function showReader(on){
 /* ---------- Phát âm ---------- */
 const status = $('status');
 const say = t => { status.textContent = t; };
-let started = new Set(), timer = null, shown = -1, sim = false, shownAt = 0;
-const minMs = i => Math.max(300, chunks[i].speech.length / (40 * parseFloat(rateEl.value)) * 1000);
-const estMs = i => Math.max(1200, chunks[i].speech.length / (12 * parseFloat(rateEl.value)) * 1400 + 800);
-
-// Chuyển tô nền sang đoạn j; có đồng hồ dự phòng nếu giọng đọc không gửi tín hiệu (không loa/không có giọng)
+let timer = null, shown = -1, fallbackTimer = null;
+function clearPlaybackTimers(){
+  clearTimeout(timer);
+  clearTimeout(fallbackTimer);
+}
 function setCur(j, sess){
   if (sess !== session || j < shown || j === shown) return;
-  shown = j; idx = j; shownAt = performance.now();
-  highlight(j); pump(sess);
-  say((sim ? '⚠ Chế độ mô phỏng (không nhận được tín hiệu từ giọng đọc) – ' : '🔊 ') + 'đoạn ' + (j + 1) + '/' + chunks.length);
-  clearTimeout(timer);
-  const wait = () => {
-    if (sess !== session || shown !== j) return;
-    if (started.has(j) && synth.speaking) { timer = setTimeout(wait, 1500); return; }
-    if (j >= chunks.length - 1) { synth.cancel(); finish(); return; }
-    sim = true;
-    setCur(j + 1, sess);
-  };
-  timer = setTimeout(wait, estMs(j));
+  shown = j; idx = j;
+  highlight(j);
+  say('🔊 Đang đọc đoạn ' + (j + 1) + '/' + chunks.length);
+  pump(sess);
 }
 function queue(i, sess){
   const u = new SpeechSynthesisUtterance(chunks[i].speech);
   const v = curVoice();
   if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'vi-VN'; }
   u.rate = parseFloat(rateEl.value);
-  u.onstart = () => { if (sess === session) { started.add(i); if (!sim) setCur(i, sess); } };
+  u.onstart = () => {
+    if (sess !== session) return;
+    setCur(i, sess);
+  };
   u.onend = () => {
     if (sess !== session) return;
-    started.add(i);
-    if (i < shown) return;
-    // Kết thúc nhanh bất thường = giọng đọc không thật sự phát âm -> chuyển sang đếm giờ
-    if (sim || i > shown || performance.now() - shownAt < minMs(i)) { sim = true; return; }
-    if (i >= chunks.length - 1) finish(); else setCur(i + 1, sess);
+    // Chỉ kết thúc khi đây là đoạn cuối. Đoạn kế tiếp đã được xếp hàng sẵn,
+    // nên để trình duyệt tự phát tiếp thay vì hủy rồi gọi speak() lại.
+    if (i === chunks.length - 1) finish(sess);
   };
   u.onerror = e => {
     if (sess !== session || e.error === 'interrupted' || e.error === 'canceled') return;
     say('⚠ Lỗi giọng đọc: ' + e.error + (voices.length ? '' : ' – máy chưa có giọng tiếng Việt'));
-    if (i >= chunks.length - 1) finish(); else setCur(i + 1, sess);
+    if (i === chunks.length - 1) finish(sess);
   };
   synth.speak(u);
 }
 function pump(sess){
-  while (sess === session && nextQ < chunks.length && nextQ < idx + LOOKAHEAD) queue(nextQ++, sess);
+  while (sess === session && nextQ < chunks.length && nextQ < shown + LOOKAHEAD + 1) {
+    queue(nextQ++, sess);
+  }
 }
 function startFrom(i){
   session++;
   const sess = session;
-  clearTimeout(timer);
+  clearPlaybackTimers();
   synth.cancel();
-  state = 'playing'; sim = false; shown = -1; started = new Set();
+  state = 'playing'; shown = -1;
   btnPlay.textContent = '⏸ Tạm dừng';
   showReader(true);
   idx = i; nextQ = i;
-  setCur(i, sess);
-  setTimeout(() => pump(sess), 60);
+  // Xếp sẵn nhiều đoạn để giảm độ trễ khi chuyển sang đoạn kế tiếp.
+  pump(sess);
+  // Dự phòng nếu trình duyệt không phát ra onstart/onend.
+  fallbackCheck(sess);
 }
-function finish(){
+function fallbackCheck(sess){
+  clearTimeout(fallbackTimer);
+  fallbackTimer = setTimeout(() => {
+    if (sess !== session || state !== 'playing') return;
+    if (synth.speaking || synth.pending) {
+      fallbackCheck(sess);
+      return;
+    }
+    // Nếu hàng đợi đã hết nhưng chưa nhận được sự kiện kết thúc.
+    if (nextQ >= chunks.length && shown >= chunks.length - 1) finish(sess);
+    else {
+      say('⚠ Trình duyệt không phản hồi giọng đọc. Hãy thử chọn giọng tiếng Việt khác.');
+    }
+  }, 10000);
+}
+function finish(sess){
+  if (sess !== undefined && sess !== session) return;
   session++;
-  clearTimeout(timer);
+  clearPlaybackTimers();
   state = 'stopped'; idx = 0;
   btnPlay.textContent = '▶ Bắt đầu';
   if (activeEl) activeEl.classList.remove('active');
@@ -255,8 +269,8 @@ function finish(){
 
 /* ---------- Nút điều khiển ---------- */
 btnPlay.addEventListener('click', () => {
-  if (state === 'playing') {            // tạm dừng (huỷ & nhớ vị trí: ổn định trên iOS/Android)
-    session++; clearTimeout(timer); synth.cancel();
+  if (state === 'playing') {
+    session++; clearPlaybackTimers(); synth.cancel();
     state = 'paused';
     btnPlay.textContent = '▶ Tiếp tục';
     return;
@@ -270,17 +284,14 @@ btnPlay.addEventListener('click', () => {
   startFrom(0);
 });
 btnStop.addEventListener('click', () => { synth.cancel(); finish(); });
-
 reader.addEventListener('click', e => {
   const el = e.target.closest('.chunk');
   if (el) startFrom(+el.dataset.i);
 });
-
 function restartIfPlaying(){ if (state === 'playing') startFrom(idx); }
 rateEl.addEventListener('input', () => { rateVal.textContent = (+rateEl.value).toFixed(2) + 'x'; });
 rateEl.addEventListener('change', () => { store.set('tts-rate', rateEl.value); restartIfPlaying(); });
 voiceSel.addEventListener('change', () => { store.set('tts-voice', voiceSel.value); restartIfPlaying(); });
-
 window.addEventListener('beforeunload', () => synth.cancel());
 </script>
 </body>
