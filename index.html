@@ -160,12 +160,29 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  padding:clamp(16px,3vw,40px);
 }
 
+.container:fullscreen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.container:fullscreen h1 {
+  width: 100%;
+}
+
 .container:fullscreen textarea,
 .container:fullscreen #reader {
-    width: 75%;
-    height: 45vh;
-    margin-left: auto;
-    margin-right: auto;
+  width: min(75%, 1000px);
+  height: 45vh;
+  min-height: 220px;
+  margin: auto;
+}
+
+.container:fullscreen .grid,
+.container:fullscreen .status,
+.container:fullscreen .btns,
+.container:fullscreen .note {
+  width: min(75%, 1000px);
 }
 @media(max-width:650px){
  body{padding:8px;background-attachment:scroll}
